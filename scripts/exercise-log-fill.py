@@ -18,6 +18,16 @@ sums (total, bands) with the highest peak and the earliest start, and its per-pa
 columns stay blank — two sessions' parts cannot be merged into one numbering
 without inventing something. Blank always means not measured, never zero.
 
+The part times before 2026-12-01 are left blank (REAL_FROM). Up to then a part switched
+on the first second past a limit, and the high's two short beeps were easy to miss under
+a podcast: a missed one kept the climb going, so a reach or a rest could be minutes off
+(a 5:20 "reach" on 2026-11-30). The build of 2026-12-01 switches only after the rate has
+held past the limit for the alert delay and rings for 10 s. So m1..r6, m_min, r_min,
+m_kmh and r_kmh stay as columns but are filled only from then on. What stays true before
+it: the number of parts (`parts` — how many times the running restarted), the time in
+the parts (`total_run`, from the first reach of the range low to the last return to it),
+the warm-up and the cool down. The cardio-sessions JSON still holds partsDetail as uploaded.
+
 Usage: exercise-log-fill.py <exercise-log.csv> [cardio-sessions-dir]
 """
 
@@ -31,6 +41,7 @@ from pathlib import Path
 
 MARKER = "[zone-alarm sync]"
 ACTIVITY = {"walk": "brisk walk", "run": "run"}
+REAL_FROM = "2026-12-01"          # the first day whose part times are measured right (see above)
 # What the session was first (brisk walk or run), then the run's whole record: when it started and ended, the settings it ran under (range low
 # and high, alert delay, max and resting bpm), the time in each band from very light (<30 %
 # of reserve) up, the warm-up, each part's reach (mN) and rest (rN), and the cool down.
@@ -40,7 +51,7 @@ ACTIVITY = {"walk": "brisk walk", "run": "run"}
 # (2026-10-01) — a day with two runs weighs each by the seconds of GPS behind it.
 # walk_kmh: a brisk walk's average speed over the whole walk, weighed the same way.
 COLUMNS = ["activity", "date", "peak", "max_set", "start", "end", "low_set", "alert_s", "max_bpm",
-           "rest_bpm", "total_min", "m_min", "r_min", "total_run", "m_kmh", "r_kmh", "walk_kmh", "vlight_min", "light_min", "mod_min", "vig_min",
+           "rest_bpm", "total_min", "m_min", "r_min", "total_run", "parts", "m_kmh", "r_kmh", "walk_kmh", "vlight_min", "light_min", "mod_min", "vig_min",
            "over90_min", "warmup"] + \
           [f"{k}{i}" for i in range(1, 7) for k in ("m", "r")] + ["cooldown", "rpe", "note"]
 
@@ -130,10 +141,14 @@ def row_for(day, sessions):
         row[key] = minutes(bands[i])
 
     # Per-part columns only when the day is a single session — see the module docstring.
+    real = day >= REAL_FROM
     if one:
         row["warmup"] = mmss(one.get("warmupSeconds"))
         row["cooldown"] = mmss(one.get("cooldownSeconds"))
-    if one and isinstance(one.get("partsDetail"), list):
+    # How many times the running restarted: a run's parts, summed over the day's sessions.
+    counts = [s["parts"] for s in ss if isinstance(s.get("parts"), int) and s["parts"] > 0]
+    row["parts"] = sum(counts) if counts else ""
+    if real and one and isinstance(one.get("partsDetail"), list):
         for i, p in enumerate(one["partsDetail"][:6], start=1):
             if isinstance(p, dict):
                 row[f"m{i}"] = mmss(p.get("toMax"))
@@ -144,12 +159,20 @@ def row_for(day, sessions):
     parts = [p for s in ss if isinstance(s.get("partsDetail"), list)
              for p in s["partsDetail"] if isinstance(p, dict)]
     if parts:
+        sums = {}
         for key, field in (("m_min", "toMax"), ("r_min", "recovery")):
             vals = [p[field] for p in parts if isinstance(p.get(field), (int, float))]
-            row[key] = minutes(sum(vals)) if vals else ""
+            sums[key] = minutes(sum(vals)) if vals else ""
+            if real:
+                row[key] = sums[key]
+        # The two halves together are the time in the parts — true even when where one half
+        # ends and the other starts was not (before REAL_FROM).
+        if sums["m_min"] != "" and sums["r_min"] != "":
+            row["total_run"] = round(sums["m_min"] + sums["r_min"], 1)
 
-    for key, kmh, secs in (("m_kmh", "reachKmh", "reachGpsSeconds"), ("r_kmh", "restKmh", "restGpsSeconds"),
-                           ("walk_kmh", "walkKmh", "walkGpsSeconds")):
+    speeds = (("m_kmh", "reachKmh", "reachGpsSeconds"), ("r_kmh", "restKmh", "restGpsSeconds"),
+              ("walk_kmh", "walkKmh", "walkGpsSeconds"))
+    for key, kmh, secs in speeds if real else speeds[2:]:
         got = [(s[kmh], s.get(secs) or 0) for s in ss if isinstance(s.get(kmh), (int, float))]
         weight = sum(w for _, w in got)
         if got:
@@ -158,7 +181,7 @@ def row_for(day, sessions):
     notes = []
     if len(ss) > 1:
         notes.append(f"{len(ss)} sessions this day — totals summed, per-part columns left blank")
-    if one and isinstance(one.get("partsDetail"), list) and len(one["partsDetail"]) > 6:
+    if real and one and isinstance(one.get("partsDetail"), list) and len(one["partsDetail"]) > 6:
         notes.append(f"{len(one['partsDetail'])} parts, beyond the m6/r6 columns")
     # Brisk walk or run: the app asks since 2026-09-26. A session from before carries no
     # answer, and a day holding one stays blank rather than guessed.
@@ -190,6 +213,10 @@ def sum_parts(row):
 
 
 def total_run(row):
+    """A hand-written row's total_run, from its m_min and r_min — only when it has none:
+    a synced row before REAL_FROM keeps its total with both halves blank."""
+    if str(row.get("total_run") or "").strip():
+        return
     m, r = str(row.get("m_min") or "").strip(), str(row.get("r_min") or "").strip()
     try:
         row["total_run"] = round(float(m) + float(r), 1) if m and r else ""
