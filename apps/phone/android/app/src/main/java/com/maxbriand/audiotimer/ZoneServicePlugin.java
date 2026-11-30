@@ -196,7 +196,8 @@ public class ZoneServicePlugin extends Plugin {
              .putExtra("delay", call.getInt("delay", 10)).putExtra("hrmax", call.getInt("hrmax", 0))
              .putExtra("resting", call.getInt("resting", 0))
              .putExtra("vib", Boolean.TRUE.equals(call.getBoolean("vib", true)))
-             .putExtra("snd", Boolean.TRUE.equals(call.getBoolean("snd", false)));
+             .putExtra("snd", Boolean.TRUE.equals(call.getBoolean("snd", false)))
+             .putExtra("vol", call.getInt("vol", 50));
         }
         // Starting a session is reason enough to run the engine; ending one is not.
         startService(i, start);
@@ -213,8 +214,17 @@ public class ZoneServicePlugin extends Plugin {
             .putExtra("hrmax", call.getInt("hrmax", 0))
             .putExtra("resting", call.getInt("resting", 0))
             .putExtra("vib", Boolean.TRUE.equals(call.getBoolean("vib", true)))
-            .putExtra("snd", Boolean.TRUE.equals(call.getBoolean("snd", false)));
+            .putExtra("snd", Boolean.TRUE.equals(call.getBoolean("snd", false)))
+            .putExtra("vol", call.getInt("vol", 50));
         send(i);
+        call.resolve();
+    }
+
+    /** The max ring as it will sound on the run — same code, other audio paused, at the
+     *  ring volume being set — only 3 s of it. */
+    @PluginMethod
+    public void ringTest(PluginCall call) {
+        new Alerts(getContext()).maxRing(false, true, call.getInt("vol", 50), 3000);
         call.resolve();
     }
 

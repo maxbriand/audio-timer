@@ -1405,6 +1405,11 @@
           <button id="snd" class="chip sm tgl" aria-pressed="false">Sound off</button>
         </div>
       </div>
+      <div class="setrow runnums two">
+        <div><label for="ringvol">Ring volume (%)</label><input id="ringvol" class="syncin" type="number" inputmode="numeric" value="50" min="0" max="100"></div>
+        <div><label>&nbsp;</label><button id="ringtest" class="chip sm">Test ring</button></div>
+      </div>
+      <p>Reaching the range high rings for 10 s in your headphones, with Spotify or the podcast paused, at this volume (0 = your volume as it is).</p>
     </section>
     <section class="setcat" data-cat="server" hidden>
     <div class="setsplit">
@@ -4639,7 +4644,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
   let audioCtx = null;
 
   const PROFILE = { hrmax:189, resting:57 };
-  const settings = Object.assign({ min:110, max:170, delay:10, vib:true, snd:false }, PROFILE);
+  const settings = Object.assign({ min:110, max:170, delay:10, vib:true, snd:false, vol:50 }, PROFILE);
   // Settings survive restarts — a profile field like the resting bpm would be
   // pointless retyped every run.
   try { Object.assign(settings, JSON.parse(localStorage.getItem('za-settings') || '{}')); } catch(e){}
@@ -5168,17 +5173,36 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
     announce('Part ' + (numbered().length + 1) + ': ' + settings.max + ' reached in ' +
       spoken(curReach()) + '. Rest down to ' + settings.min + '.');
     if (settings.vib) vibrate([90, 70, 90]);
+    ringFor(10000);
+  }
+  // The browser's version of the native max ring: the two beeps, every 0.92 s, for `ms`.
+  function ringFor(ms){
     beep('part');
+    for (let at = 920; at < ms; at += 920) setTimeout(() => beep('part'), at);
+  }
+  // A limit counts as crossed only once the rate has stayed past it for the alert delay
+  // (Maxime, 2026-11-30) — the same rule as HrService. The switch happens at the end of the
+  // delay, when the ring sounds: the running goes on until then (Maxime, 2026-12-01).
+  let heldSince = 0;
+  function held(past, now){
+    if (!past){ heldSince = 0; return false; }
+    if (!heldSince) heldSince = now;
+    return now - heldSince >= settings.delay * 1000;
   }
   // The stage machine, one sample at a time.
   function stepStages(){
     if (walk) return;
     const now = Date.now();
-    if (stage === 'warmup'){ if (hr >= settings.min) closeStage(now, 'reach'); }
-    if (stage === 'reach'){
-      if (hr >= settings.max) reachedMax(now);
-      else if (cool && hr < settings.min) closeStage(now, 'cooldown');
-    } else if (stage === 'rest' && hr <= settings.min){
+    if (stage === 'warmup'){
+      if (held(hr >= settings.min, now)){ heldSince = 0; closeStage(now, 'reach'); }
+    } else if (stage === 'reach'){
+      const up = hr >= settings.max, down = cool && hr < settings.min;
+      if (held(up || down, now)){
+        heldSince = 0;
+        if (up) reachedMax(now); else closeStage(now, 'cooldown');
+      }
+    } else if (stage === 'rest' && held(hr <= settings.min, now)){
+      heldSince = 0;
       closeStage(now, cool ? 'cooldown' : 'reach');
       const last = parts[parts.length - 1];
       if (last && last.kind === 'part' && last.recovery != null)
@@ -5192,6 +5216,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
     if (cool){ outSince = null; outDir = null; alerting = false; if (navigator.vibrate) navigator.vibrate(0); }
     // Mid-climb: the climb stops here and the part's rest starts now.
     if (cool && stage === 'reach'){ stage = 'rest'; maxAt = Date.now(); maxHit = false; }
+    heldSince = 0;
     // The tap closes nothing by itself: the rest goes on until a sample at the range low.
     render();
   }
@@ -5319,7 +5344,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
   function pushSettings(){
     if (NATIVE) NativeSession.settings({
       min: settings.min, max: settings.max, delay: settings.delay,
-      vib: settings.vib, snd: settings.snd,
+      vib: settings.vib, snd: settings.snd, vol: settings.vol,
       hrmax: settings.hrmax, resting: settings.resting
     });
   }
@@ -5331,6 +5356,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
     phase = 'active'; startedAt = Date.now(); endedAt = 0;
     tIn = 0; tBand = Array(NB).fill(0); peak = 0;
     parts = []; partStart = Date.now(); maxAt = 0; partIn = 0; cool = false; maxHit = false;
+    heldSince = 0;
     const fresh = isConnected() && hr > 0;
     reachedMin = fresh && hr >= settings.min;
     // Already at the range low on the tap: there is no warm-up to count.
@@ -5511,7 +5537,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
     // never wait on the next tick to change.
     if (NATIVE) NativeSession.start(asWalk, {
       min: settings.min, max: settings.max, delay: settings.delay, vib: settings.vib, snd: settings.snd,
-      hrmax: settings.hrmax, resting: settings.resting
+      vol: settings.vol, hrmax: settings.hrmax, resting: settings.resting
     });
     else startSession(asWalk);
     logStart();
@@ -5583,6 +5609,12 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
     });
   }
   bindNum('min','min',40,229); bindNum('max','max',41,230); bindNum('delay','delay',0,120);
+  bindNum('ringvol','vol',0,100);
+  // The ring as it will sound on a run, 3 s of it — through the same native code.
+  $('ringtest').addEventListener('click', () => {
+    if (NATIVE && NativeSession.ringTest) NativeSession.ringTest(settings.vol);
+    else ringFor(3000);
+  });
 
   // Profile fields: an emptied input goes back to the default.
   function bindOpt(id, key, lo, hi){
@@ -5600,6 +5632,7 @@ $('#closelog').onclick = () => $('#logsheet').classList.remove('on');
 
   // restore the loaded settings into the inputs
   $('min').value = settings.min; $('max').value = settings.max; $('delay').value = settings.delay;
+  $('ringvol').value = settings.vol;
   $('hrmax').value = settings.hrmax; $('resting').value = settings.resting;
   $('vib').setAttribute('aria-pressed', settings.vib);
   $('vib').textContent = settings.vib ? 'Vibration on' : 'Vibration off';
