@@ -38,7 +38,7 @@
     background:linear-gradient(180deg,#12161c 0%,var(--bg) 100%);
     border-bottom:1px solid var(--line);
   }
-  .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .hrow{display:flex;align-items:center;justify-content:flex-end;gap:10px}
   h1{margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;white-space:nowrap}
   h1 img{width:30px;height:30px;border-radius:9px;flex:none}
   #storage{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums}
@@ -87,6 +87,7 @@
   #setsheet .sheetbox{flex:1 1 auto;min-height:0;height:auto;width:100%;padding-bottom:24px}
   #setcats{flex:none;width:100%;max-width:520px;margin:0 auto}
   .setcat[hidden]{display:none}
+  nav.quick[hidden]{display:none}
   .setcat > .setsplit:first-child{border-top:0;margin-top:0;padding-top:0}
   .setcat > p{margin-top:0}
   /* Stays at the top while the page scrolls under it — covering the box's own top padding,
@@ -889,6 +890,29 @@
   .eventbtn.done{border-color:var(--accent-dim);background:linear-gradient(160deg,#2a2416,#1b1a15)}
   .eventbtn.done .evlast{color:var(--accent)}
 
+  /* --- the log: selecting several entries to delete --- */
+  .pagetop .pageact{margin-left:auto;padding:10px 16px;border-radius:999px;background:var(--accent-soft);
+    color:var(--accent);font-weight:650}
+  #logsheet.selecting .logrow{transition:opacity .15s,background-color .15s,border-color .15s}
+  #logsheet.selecting .logrow:not(.deletable){opacity:.38}
+  #logsheet.selecting .logrow.picked{border-color:var(--accent);background:linear-gradient(160deg,#2a2416,#1b1a15)}
+  #logsheet.selecting .logrow.deletable .logicon{position:relative}
+  #logsheet.selecting .logrow.deletable .logicon::after{content:'';position:absolute;right:-5px;bottom:-5px;
+    width:18px;height:18px;border-radius:50%;border:2px solid #4a5360;background:var(--bg);box-sizing:border-box}
+  #logsheet.selecting .logrow.picked .logicon::after{content:'✓';border-color:var(--accent);background:var(--accent);
+    color:#1a1405;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;line-height:1}
+  #logsheet.selecting .sheetbox{padding-bottom:calc(96px + var(--safe-b))}
+  #logbar{position:fixed;left:0;right:0;bottom:0;z-index:32;display:flex;gap:8px;
+    padding:12px 16px calc(12px + var(--safe-b));background:#11151a;border-top:1px solid var(--line)}
+  #logbar[hidden]{display:none}
+  #logbar button{flex:1;padding:15px;border-radius:14px;border:0;font-size:15px;font-weight:700;
+    background:var(--surface-2);color:var(--text)}
+  #logbar #logdelete{background:var(--danger);color:#fff}
+  #logbar #logdelete:disabled{background:var(--surface-2);color:var(--muted)}
+  @media (prefers-reduced-motion: no-preference){
+    #logbar:not([hidden]){animation:sheetup .2s cubic-bezier(.2,.8,.2,1)}
+  }
+
   /* one order in every sheet: the destructive button first, the main action last (right,
      under the thumb) */
   #cancel,#fcdelete,#endelete,#upforget,#wakeoff{order:-1}
@@ -910,19 +934,68 @@
     .zone #partsDlg[open],.zone #rpeDlg[open]{animation:fadein .18s ease-out}
     #player.on{animation:sheetup .24s cubic-bezier(.2,.8,.2,1)}
   }
+
+  /* --- home (Habits) redesign, 2026-11-16 --- */
+  .evhead{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 10px}
+  #habitspage .evhead .evcat{margin:0}
+  .evadd{padding:7px 14px;border-radius:999px;border:0;background:var(--accent-soft);color:var(--accent);
+    font:inherit;font-size:13.5px;font-weight:650}
+  .eventbtn{flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;min-height:74px;
+    padding:12px 12px 12px 12px;border-radius:18px;text-align:left}
+  .evicon{width:42px;height:42px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;
+    font-size:21px;line-height:1;background:var(--accent-soft);position:relative}
+  .evicon.letter{font-size:17px;font-weight:750;color:var(--accent)}
+  .eventbtn.issue .evicon{background:var(--danger-soft)}
+  .eventbtn.issue .evicon.letter{color:var(--danger)}
+  .evtext{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .evname{font-size:15px;font-weight:650;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;
+    -webkit-line-clamp:2;overflow:hidden;word-break:break-word}
+  .evlast{font-size:12.5px;font-weight:550;color:var(--muted)}
+  .eventbtn.done{border-color:rgba(126,224,161,.35);background:linear-gradient(150deg,#15241b,#131a16)}
+  .eventbtn.done .evlast{color:#7ee0a1}
+  .eventbtn.done .evicon::after{content:'✓';position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;
+    border-radius:50%;background:#7ee0a1;color:#0c1a11;font-size:11px;font-weight:900;display:flex;
+    align-items:center;justify-content:center;border:2px solid #131a16}
+  .evempty{grid-column:1 / -1;padding:16px;border-radius:16px;border:1.5px dashed #2c333c;color:var(--muted);
+    font-size:13.5px;text-align:center}
+  .evdelete{display:block;margin:12px auto 0;padding:8px 12px;border:0;background:none;color:var(--danger);
+    font:inherit;font-size:13.5px;font-weight:600}
+  .evdelete[hidden]{display:none}
+  .eventbtn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+
+  /* --- simpler home: one bar, one Add (2026-11-17) --- */
+  #habitspage > .evcat:first-of-type{margin-top:8px}
+  #habitspage .evcat{margin:22px 4px 10px}
+  #addbox{margin:20px 0 10px}
+  #addbox .addevent{width:100%}
+  #addpick{display:flex;gap:8px}
+  #addpick[hidden],#addany[hidden]{display:none}
+  #addpick button{flex:1;padding:14px;border-radius:var(--r);border:0;background:var(--accent-soft);color:var(--accent);
+    font:inherit;font-weight:700}
+  #addpick #addno{flex:0 0 52px;background:var(--surface-2);color:var(--muted)}
+  .setpages{display:flex;gap:8px;margin:4px 0 14px}
+  .setpages button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;
+    border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:650}
+  .setpages i{font-style:normal}
+
+  /* --- day screens: no top bar; Tools on Home; ⚙ in the bottom bar (2026-11-17) --- */
+  body.daytabs header{padding:var(--safe-t) 0 0;border:0;background:var(--bg)}
+  body.daytabs header .hrow{display:none}
+  #toolgrid .evicon{background:var(--surface-2)}
+  #toolgrid button[hidden]{display:none}
+  .eventbtn.tool .evlast{color:var(--muted)}
 </style>
 </head>
 <body>
 
 <header>
   <div class="hrow">
-    <h1><img src="./icon-192.png" alt="">Audio Timer</h1>
     <div class="hright">
       <button id="modenav" aria-label="Day / night mode"><i>☀️</i>I'm up</button>
       <button id="setnav" aria-label="Settings">⚙️</button>
     </div>
   </div>
-  <nav class="quick">
+  <nav class="quick" hidden>
     <button id="lognav"><i>📊</i>Log</button>
     <button id="alarmsnav"><i>🔔</i>Alarms</button>
     <button id="zonenav"><i>🏃</i>Run</button>
@@ -957,12 +1030,25 @@
 <div id="sunview">
  <div id="habitspage">
   <div id="melamiss"></div>
-  <h3 class="evcat">Issues</h3>
-  <div class="eventgrid" id="issuegrid"></div>
-  <button class="addevent" id="addissue">+ Add issue</button>
   <h3 class="evcat">Habits</h3>
-  <div class="eventgrid" id="habitgrid"></div>
-  <button class="addevent" id="addhabit">+ Add habit</button>
+  <div class="eventgrid habits" id="habitgrid"></div>
+  <h3 class="evcat">Issues</h3>
+  <div class="eventgrid issues" id="issuegrid"></div>
+  <div id="addbox">
+    <button class="addevent" id="addany">+ Add a habit or issue</button>
+    <div id="addpick" hidden>
+      <button id="addhabit">Habit</button>
+      <button id="addissue">Issue</button>
+      <button id="addno" aria-label="Cancel">✕</button>
+    </div>
+  </div>
+  <h3 class="evcat">Tools</h3>
+  <div class="eventgrid tools" id="toolgrid">
+    <button class="eventbtn tool" data-go="livenav"><span class="evicon">🫀</span><span class="evtext"><span class="evname">Heart</span><span class="evlast">HR / HRV test</span></span></button>
+    <button class="eventbtn tool" data-go="lognav"><span class="evicon">📊</span><span class="evtext"><span class="evname">Log</span><span class="evlast">History</span></span></button>
+    <button class="eventbtn tool" data-go="phonenav"><span class="evicon">📱</span><span class="evtext"><span class="evname">Phone</span><span class="evlast">Screen time</span></span></button>
+    <button class="eventbtn tool" data-go="modenav" id="toolbed"><span class="evicon">🌙</span><span class="evtext"><span class="evname">Bedtime</span><span class="evlast">Switch to night</span></span></button>
+  </div>
  </div>
  <div id="strengthpage" hidden>
   <div class="empty">🏋️<br><b>Strength</b><br>Nothing here yet — this page is ready for the strength sessions.</div>
@@ -970,9 +1056,9 @@
 </div>
 </main>
 <nav id="daynav" hidden>
-  <button data-tab="habits" class="on"><i>✅</i>Habits</button>
+  <button data-tab="habits" class="on"><i>🏠</i>Home</button>
   <button data-tab="running"><i>🏃</i>Running</button>
-  <button data-tab="strength"><i>🏋️</i>Strength</button>
+  <button data-go="setnav"><i>⚙️</i>Settings</button>
 </nav>
 
 <div id="wakesheet">
@@ -1312,6 +1398,7 @@
       <button id="evsave">Log it</button>
       <button id="evclose">Close</button>
     </div>
+    <button id="evdelete" class="evdelete" hidden></button>
   </div>
 </div>
 
@@ -1349,6 +1436,9 @@
 <div id="setsheet">
   <div class="sheetbox">
     <div class="pagetop"><button id="closeset">&#8592; Back</button><h2>Settings</h2></div>
+    <div class="setpages">
+      <button data-go="alarmsnav"><i>🔔</i>Alarms</button>
+    </div>
     <section class="setcat" data-cat="night">
     <p>Night audio — how playback behaves. Saved on this phone.</p>
     <div class="setrow"><label>Storage — the audio files kept on this phone</label><span id="storage">—</span></div>
@@ -1471,8 +1561,12 @@
 
 <div id="logsheet">
   <div class="sheetbox">
-    <div class="pagetop"><button id="closelog">&#8592; Back</button><h2>Log</h2></div>
+    <div class="pagetop"><button id="closelog">&#8592; Back</button><h2 id="logtitle">Log</h2><button id="logselect" class="pageact">Select</button></div>
     <div id="loglist"></div>
+  </div>
+  <div id="logbar" hidden>
+    <button id="logcancel">Cancel</button>
+    <button id="logdelete" disabled>Delete</button>
   </div>
 </div>
 
@@ -2921,7 +3015,7 @@ async function logItems(){
         start: Date.parse(r.started), end: r.ended ? Date.parse(r.ended) : null, note: r.note || '',
         extra: [{key: 'rpe', label: 'RPE (0–10)', value: r.rpe}],
         loggedAt: r.loggedAt || (r.ended ? Date.parse(r.ended) : Date.parse(r.started)),
-        save: v => saveRun(r, v), del: () => deleteRun(r),
+        save: v => saveRun(r, v), del: ask => deleteRun(r, ask),
         upload: r.ended ? {sent: !!r.syncedAt, due: dueAt(r.id, Date.parse(r.ended)),
                            send: () => sendNow(r.id, () => window.ZoneLog && window.ZoneLog.push())} : null
       }
@@ -2938,7 +3032,7 @@ async function logItems(){
             ey && ey.status === 'done' && {key: 'eyes', label: 'Eyes (0–' + (ey.scale || 5) + ')', value: ey.score, max: ey.scale || 5}
           ].filter(Boolean),
           loggedAt: k.loggedAt || k.endedAt || k.at,
-          save: v => saveFatigueCheck(k, v), del: () => deleteFatigueCheck(k),
+          save: v => saveFatigueCheck(k, v), del: ask => deleteFatigueCheck(k, ask),
           upload: k.test ? null : {sent: !!k.syncedAt, due: dueAt(k.id, k.endedAt || k.at), send: () => sendNow(k.id, pushFatigueLog)}
         }
       };
@@ -2949,7 +3043,7 @@ async function logItems(){
         at: l.at, title: l.issue || 'Event', photos: l.photos || [],
         note: [kind, l.note && '“' + l.note + '”'].filter(Boolean).join(' · ') || 'no note',
         edit: {start: l.at, note: l.note || '', photos: l.photos || [], loggedAt: l.loggedAt || l.at,
-               save: v => saveDayEntry(l, sessions, v), del: () => deleteDayEntry(l, sessions),
+               save: v => saveDayEntry(l, sessions, v), del: ask => deleteDayEntry(l, sessions, ask),
                // The walk and the dose leave through their twin marker, the others on /events.
                upload: PINNED_MARKER[l.issueId]
                  ? sessionUpload(sessions.find(x => x.stopReason === PINNED_MARKER[l.issueId] && x.startedAt === l.at))
@@ -2962,7 +3056,7 @@ async function logItems(){
         at: s.startedAt, title: DAY_MARKERS[s.stopReason], photos: [],
         note: [s.stopReason === 'wake-up' ? 'rise' : 'habit', s.note && '“' + s.note + '”'].filter(Boolean).join(' · '),
         edit: {start: s.startedAt, note: s.note || '', loggedAt: s.loggedAt || s.startedAt,
-               save: v => saveSession(s, v), del: () => deleteNight(s), upload: sessionUpload(s)}
+               save: v => saveSession(s, v), del: ask => deleteNight(s, ask), upload: sessionUpload(s)}
       })),
     ...sessions.filter(s => !isDayMarker(s)).map(s => {
       const live = session && session.id === s.id;     // the night being recorded right now
@@ -2971,14 +3065,14 @@ async function logItems(){
         lines: nightSessionLines(s), photos: [],
         edit: live ? null : {start: s.startedAt, end: s.endedAt || null, note: s.note || '',
                              loggedAt: s.loggedAt || s.endedAt || s.startedAt,
-                             save: v => saveSession(s, v), del: () => deleteNight(s), upload: sessionUpload(s)}
+                             save: v => saveSession(s, v), del: ask => deleteNight(s, ask), upload: sessionUpload(s)}
       };
     }),
     ...tracks.map(n => ({
       at: n.start, title: '🫀 Tracked night ' + fmtClock(n.start) + ' → ' + fmtClock(n.end) + ' · ' + secDur((n.end - n.start) / 1000),
       lines: nightLines(n), photos: [],
       edit: {start: n.start, end: n.end, loggedAt: n.loggedAt || n.end,
-             save: v => saveNightTrack(n, v), del: () => deleteNightTrack(n),
+             save: v => saveNightTrack(n, v), del: ask => deleteNightTrack(n, ask),
              upload: {sent: !!n.syncedAt, due: dueAt(n.id, n.end), send: () => sendNow(n.id, pushNights)}}
     }))
   ].filter(it => it.at && !isNaN(it.at)).sort((a, b) => b.at - a.at);
@@ -3066,10 +3160,84 @@ async function renderLog(){
     for (const blob of it.photos){
       try { const img = document.createElement('img'); img.src = picUrl(blob); el.querySelector('.logpics').appendChild(img); } catch(_){}
     }
-    el.onclick = () => openEntry(it);
+    const key = logKey(it);
+    el.dataset.key = key;
+    if (canDeleteEntry(it)) el.classList.add('deletable');
+    if (logPicked.has(key)) el.classList.add('picked');
+    // A tap opens the entry, or ticks it while selecting; a long press starts selecting.
+    let pressT = null, longPressed = false;
+    el.onpointerdown = () => {
+      longPressed = false;
+      pressT = setTimeout(() => {
+        longPressed = true;
+        if (!logSelecting) setLogSelecting(true);
+        pickLogRow(it, el);
+        if (navigator.vibrate) navigator.vibrate(15);
+      }, 500);
+    };
+    el.onpointerup = el.onpointerleave = el.onpointercancel = () => clearTimeout(pressT);
+    el.onclick = () => {
+      if (longPressed){ longPressed = false; return; }
+      if (logSelecting) pickLogRow(it, el); else openEntry(it);
+    };
     box.appendChild(el);
   }
+  logShown = items;
+  paintLogBar();
 }
+
+/* ---- deleting several entries at once (Maxime, 2026-11-16) ----
+   "Select" (or a long press on an entry) ticks entries; one confirmation deletes them all,
+   each through its own delete — the same as one at a time, minus the per-entry question.
+   The 2-hour rule holds: older entries can't be ticked. */
+let logSelecting = false, logShown = [];
+const logPicked = new Set();
+const logKey = it => it.at + '|' + it.title;
+const canDeleteEntry = it => !!(it.edit && it.edit.del && Date.now() - it.edit.loggedAt < DELETE_WINDOW_MS);
+function setLogSelecting(on){
+  logSelecting = on;
+  if (!on) logPicked.clear();
+  $('#logsheet').classList.toggle('selecting', on);
+  for (const r of $('#loglist').querySelectorAll('.logrow')) r.classList.toggle('picked', logPicked.has(r.dataset.key));
+  paintLogBar();
+}
+function pickLogRow(it, el){
+  const key = logKey(it);
+  if (!canDeleteEntry(it)) return toast('Logged more than 2 hours ago — it can be changed, not deleted');
+  if (logPicked.has(key)) logPicked.delete(key); else logPicked.add(key);
+  el.classList.toggle('picked', logPicked.has(key));
+  paintLogBar();
+}
+function paintLogBar(){
+  const n = logPicked.size;
+  $('#logbar').hidden = !logSelecting;
+  $('#logselect').textContent = logSelecting ? (n === logShown.filter(canDeleteEntry).length && n ? 'None' : 'All') : 'Select';
+  $('#logtitle').textContent = logSelecting ? (n ? n + ' selected' : 'Select entries') : 'Log';
+  $('#logdelete').disabled = !n;
+  $('#logdelete').textContent = n ? 'Delete ' + n : 'Delete';
+}
+$('#logselect').onclick = () => {
+  if (!logSelecting) return setLogSelecting(true);
+  const all = logShown.filter(canDeleteEntry);
+  if (logPicked.size === all.length && all.length) logPicked.clear();
+  else for (const it of all) logPicked.add(logKey(it));
+  setLogSelecting(true);
+};
+$('#logcancel').onclick = () => setLogSelecting(false);
+$('#logdelete').onclick = async () => {
+  const picked = logShown.filter(it => logPicked.has(logKey(it)) && canDeleteEntry(it));
+  const n = picked.length;
+  if (!n) return;
+  if (!confirm('Delete ' + n + (n === 1 ? ' entry' : ' entries') + '? ' +
+      (n === 1 ? 'It leaves' : 'They leave') + ' this phone and will not be sent to the server; ' +
+      'a copy the server already has stays there.')) return;
+  let done = 0;
+  for (const it of picked){ try { if (await it.edit.del(false)) done++; } catch(_){} }
+  setLogSelecting(false);
+  await renderLog();
+  if (view === 'sun') paintEvents();     // a habit's "✓ Today" may be gone
+  toast(done === n ? done + ' deleted' : done + ' of ' + n + ' deleted');
+};
 
 /* The page shows at once, with the list it had last time; the fresh one replaces it a moment
    later. The phone time is asked for after that, and repaints only if it changed. */
@@ -3253,15 +3421,15 @@ async function saveNightTrack(n, v){
    row itself, and on the APK the copy staged in the native outbox, which would otherwise go
    out later with the app closed. A copy the server already confirmed stays there — the phone
    has no way to take it back. Each returns true once the entry is gone. */
-async function deleteFatigueCheck(k){
-  if (!confirm('Delete this fatigue check from the log?')) return false;
+async function deleteFatigueCheck(k, ask = true){
+  if (ask && !confirm('Delete this fatigue check from the log?')) return false;
   await unstage(k.id);
   await delFatigueCheck(k.id);
   return true;
 }
 // A day entry goes with its pictures, and a walk with its twin marker.
-async function deleteDayEntry(l, sessions){
-  if (!confirm('Delete this entry' + ((l.photos || []).length ? ' and its pictures' : '') + '?')) return false;
+async function deleteDayEntry(l, sessions, ask = true){
+  if (ask && !confirm('Delete this entry' + ((l.photos || []).length ? ' and its pictures' : '') + '?')) return false;
   await unstage(l.id);
   await delEventLog(l.id);
   const twin = PINNED_MARKER[l.issueId];
@@ -3273,22 +3441,22 @@ async function deleteDayEntry(l, sessions){
   }
   return true;
 }
-async function deleteNight(s){
-  if (!confirm('Delete this entry? It leaves this phone and will not be sent to the server.' +
+async function deleteNight(s, ask = true){
+  if (ask && !confirm('Delete this entry? It leaves this phone and will not be sent to the server.' +
       (s.uploadedAt ? ' The copy the server already has stays there.' : ''))) return false;
   await unstage(s.id);
   await delSession(s.id);
   if (s.stopReason === 'wake-up' && wakeGoal){ await pushSchedule(); paintSchedule(); }
   return true;
 }
-function deleteRun(r){
-  if (!confirm('Delete this run? It leaves this phone and will not be sent to the server.' +
+function deleteRun(r, ask = true){
+  if (ask && !confirm('Delete this run? It leaves this phone and will not be sent to the server.' +
       (r.syncedAt ? ' The copy the server already has stays there.' : ''))) return false;
   if (window.ZoneLog && window.ZoneLog.remove(r.id)) unstage(r.id);
   return true;
 }
-async function deleteNightTrack(n){
-  if (!confirm('Delete this tracked night from the phone?')) return false;
+async function deleteNightTrack(n, ask = true){
+  if (ask && !confirm('Delete this tracked night from the phone?')) return false;
   await unstage(n.id);
   await delNightTrack(n.id);
   return true;
@@ -3330,6 +3498,13 @@ function phoneDays(){
 
 /* Everything a fatigue check collected, one line per step it was given. A step that was not
    done says so — skipped, or (the strap test) too few beats — and never shows a number. */
+// The strap test's body position, detected by the strap's accelerometer (2026-11-16) — the
+// night's names (NightTrack.POS), as FatigueCheckActivity.positionLabel says them.
+const POSITION_LABELS = {
+  back: 'lying on the back', stomach: 'lying on the front', left: 'lying, left side',
+  right: 'lying, right side', upright: 'upright', sitting: 'sitting', standing: 'standing', headdown: 'head down',
+  between: 'between positions', moving: 'moving'
+};
 function fatigueCheckLines(k){
   const st = k.steps || {}, out = [];
   out.push((k.label || 'fatigue check') + (k.anchor === 'manual' ? '' : ' (' + fcColumn(k) + ')') +
@@ -3339,6 +3514,7 @@ function fatigueCheckLines(k){
   if (r) out.push('Strap — ' + (r.status === 'done'
     ? 'HR ' + r.hr + ' bpm · HRV ' + r.rmssd + ' ms (RMSSD) · ' + r.beats + ' beats' +
       (r.dropped ? ', ' + r.dropped + ' left out' : '') +
+      (r.position ? ' · ' + (POSITION_LABELS[r.position] || r.position) : '') +
       (r.from && r.to ? ' · ' + fmtClock(r.from) + '–' + fmtClock(r.to) : '')
     : r.status === 'failed' ? 'too few beats (' + (r.beats || 0) + ') — no result' : 'skipped'));
   const v = st.pvt;
@@ -3473,6 +3649,7 @@ function showSetCat(cat){
   $('#setsheet').querySelector('.sheetbox').scrollTop = 0;
 }
 for (const b of $('#setcats').querySelectorAll('button')) b.onclick = () => showSetCat(b.dataset.cat);
+for (const b of document.querySelectorAll('.setpages button')) b.onclick = () => document.getElementById(b.dataset.go).click();
 $('#setnav').onclick = () => {
   buildSettings(); paintUpload(); paintSchedule(); paintShakeHealth();
   showSetCat('night');
@@ -4254,8 +4431,16 @@ function nightAllowed(){
    zone-alarm overlay itself, shown above the bar rather than rebuilt — a run in progress
    keeps going whichever tab is showing, exactly as it did behind the old ✕. */
 let dayTab = 'habits';
+/* Log / Alarms / Heart / Phone sit on Habits only (Maxime, 2026-11-16): on Running,
+   Strength and the night screen the top bar keeps just the mode switch and ⚙. */
+function paintQuick(){}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (view === 'sun') paintEvents();     // a new day: the ✓ of yesterday go
+});
 function showDayTab(t){
   dayTab = t;
+  paintQuick();
   // The run page starts under the top bar, whatever its height on this phone.
   document.body.style.setProperty('--hdr-h', document.querySelector('header').offsetHeight + 'px');
   $('#habitspage').hidden = t !== 'habits';
@@ -4265,7 +4450,12 @@ function showDayTab(t){
   for (const b of $('#daynav').querySelectorAll('button')) b.classList.toggle('on', b.dataset.tab === t);
   if (typeof syncGps === 'function') syncGps();
 }
-for (const b of $('#daynav').querySelectorAll('button')) b.onclick = () => showDayTab(b.dataset.tab);
+// Heart and Log are full pages over the day, with their own Back; the tabs switch in place.
+for (const b of $('#daynav').querySelectorAll('button'))
+  b.onclick = () => {
+    if (!b.dataset.go) return showDayTab(b.dataset.tab);
+    document.getElementById(b.dataset.go).click();
+  };
 
 /* GPS for the run's speed: wanted while the run screen is on screen, so the first fix is in
    before the start tap (it can take a minute without one in the last hours). The engine keeps
@@ -4281,6 +4471,8 @@ document.addEventListener('visibilitychange', syncGps);
 
 function paintModenav(){
   $('#modenav').style.display = (view === 'sun' && !nightAllowed()) ? 'none' : '';
+  const t = document.getElementById('toolbed');
+  if (t) t.hidden = !nightAllowed();
 }
 setInterval(paintModenav, 60000);   // the window opens/closes while the app sits open
 function showView(v){
@@ -4298,6 +4490,7 @@ function showView(v){
   // none, and leaving the day closes a Running page that was open as a tab.
   document.body.classList.toggle('daytabs', v === 'sun');
   $('#daynav').hidden = v !== 'sun';
+  paintQuick();
   if (v === 'sun') showDayTab('habits');
   else if (dayTab === 'running'){ dayTab = 'habits'; document.getElementById('zoneapp').classList.remove('on'); }
   // The mode survives an app restart: closed in day mode, it reopens in day mode.
@@ -4413,39 +4606,56 @@ async function paintEvents(){
   // by looking, not by opening the log.
   const last = {};
   try { for (const l of await allEventLogs()) if (!(last[l.issueId] >= l.at)) last[l.issueId] = l.at; } catch(_){}
-  fillEventGrid($('#habitgrid'), habits, last);
-  fillEventGrid($('#issuegrid'), others, last);
+  fillEventGrid($('#habitgrid'), habits, last, 'habit');
+  fillEventGrid($('#issuegrid'), others, last, 'issue');
 }
+const isToday = at => !!at && new Date(at).toDateString() === new Date().toDateString();
 function lastLoggedLabel(at){
   if (!at) return '';
   const d = new Date(at), today = new Date(); today.setHours(0, 0, 0, 0);
   const days = Math.round((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-  if (days <= 0) return '✓ Today ' + fmtClock(at);
+  if (days <= 0) return 'Today ' + fmtClock(at);
   if (days === 1) return 'Yesterday';
   return days + ' days ago';
 }
-function fillEventGrid(grid, list, last = {}){
+/* A card's name split into its leading emoji, if any, and the words. */
+const EMOJI_LEAD = /^((?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D|\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*/u;
+function splitName(name){
+  const m = (name || '').match(EMOJI_LEAD);
+  return m ? {icon: m[1], words: name.slice(m[0].length)} : {icon: '', words: name || ''};
+}
+function fillEventGrid(grid, list, last = {}, kind = 'habit'){
   grid.innerHTML = '';
+  if (!list.length){
+    const p = document.createElement('div'); p.className = 'evempty';
+    p.textContent = kind === 'habit' ? 'No habits yet — add one to track it every day.' : 'No issues tracked — add one when something bothers you.';
+    grid.appendChild(p);
+    return;
+  }
   for (const ev of list){
     const b = document.createElement('button');
-    b.className = 'eventbtn';
-    const nm = document.createElement('span'); nm.className = 'evname'; nm.textContent = ev.name;
-    b.appendChild(nm);
-    const when = lastLoggedLabel(last[ev.id]);
-    if (when){
-      const s = document.createElement('span'); s.className = 'evlast'; s.textContent = when;
-      b.appendChild(s);
-      if (when.startsWith('✓')) b.classList.add('done');
-    }
-    b.onclick = () => openEventSheet(ev);
-    // The pinned habits are painted by their ⚙ toggles, not stored here — nothing to delete.
+    b.className = 'eventbtn ' + kind;
+    const {icon, words} = splitName(ev.name);
+    const ic = document.createElement('span'); ic.className = 'evicon' + (icon ? '' : ' letter');
+    ic.textContent = icon || (words.charAt(0) || '?').toUpperCase();
+    const tx = document.createElement('span'); tx.className = 'evtext';
+    const nm = document.createElement('span'); nm.className = 'evname'; nm.textContent = words;
+    const s = document.createElement('span'); s.className = 'evlast';
+    const at = last[ev.id];
+    s.textContent = lastLoggedLabel(at) || (kind === 'habit' ? 'Not logged yet' : 'Never logged');
+    tx.append(nm, s);
+    b.append(ic, tx);
+    if (kind === 'habit' && isToday(at)) b.classList.add('done');
+    // Hold to delete (the pinned habits belong to their ⚙ switches): no ✕ on every card.
+    let held = false, timer = 0;
+    const cancel = () => clearTimeout(timer);
     if (!PINNED_MARKER[ev.id]){
-      const x = document.createElement('span');
-      x.className = 'evdel';
-      x.textContent = '✕';
-      x.onclick = e => { e.stopPropagation(); deleteEventType(ev); };
-      b.appendChild(x);
+      b.addEventListener('pointerdown', () => { held = false; cancel(); timer = setTimeout(() => {
+        held = true; if (navigator.vibrate) navigator.vibrate(20); deleteEventType(ev); }, 550); });
+      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, cancel);
+      b.addEventListener('contextmenu', e => e.preventDefault());
     }
+    b.onclick = () => { if (held){ held = false; return; } openEventSheet(ev); };
     grid.appendChild(b);
   }
 }
@@ -4466,12 +4676,23 @@ const addEventType = cat => async () => {
   await paintEvents();
   toast('"' + name + '" added');
 };
-$('#addhabit').onclick = addEventType('habit');
-$('#addissue').onclick = addEventType('issue');
+/* Tools (2026-11-17): the pages that are not logged — Heart, Log, Phone — and the switch to
+   the night, as cards on Home rather than a row of buttons on every screen. */
+for (const b of document.querySelectorAll('#toolgrid button')) b.onclick = () => document.getElementById(b.dataset.go).click();
+
+/* One Add: tapped, it asks which kind. */
+const addPick = on => { $('#addany').hidden = on; $('#addpick').hidden = !on; };
+$('#addany').onclick = () => addPick(true);
+$('#addno').onclick = () => addPick(false);
+$('#addhabit').onclick = () => { addPick(false); addEventType('habit')(); };
+$('#addissue').onclick = () => { addPick(false); addEventType('issue')(); };
 
 function openEventSheet(ev){
   logEvent = ev; logAt = Date.now(); logPhotos = [];   // the tap is the start
   $('#evtitle').textContent = ev.name;
+  const del = $('#evdelete');
+  del.hidden = !!PINNED_MARKER[ev.id];
+  del.textContent = 'Delete "' + splitName(ev.name).words + '"';
   $('#evnote').value = '';
   $('#evthumbs').innerHTML = '';
   $('#eventsheet').classList.add('on');
@@ -4537,6 +4758,12 @@ $('#evsave').onclick = async () => {
   paintEvents();   // the card now says "✓ Today"
 };
 $('#evclose').onclick = closeEventSheet;
+$('#evdelete').onclick = async () => {
+  const ev = logEvent;
+  if (!ev) return;
+  closeEventSheet();
+  await deleteEventType(ev);
+};
 $('#eventsheet').onclick = e => { if (e.target.id === 'eventsheet') closeEventSheet(); };
 
 $('#modenav').onclick = () => {
@@ -4585,7 +4812,7 @@ $('#wakecancel').onclick = () => $('#wakesheet').classList.remove('on');
 $('#wakesheet').onclick = e => { if (e.target.id === 'wakesheet') e.currentTarget.classList.remove('on'); };
 
 $('#lognav').onclick = openLog;
-$('#closelog').onclick = () => $('#logsheet').classList.remove('on');
+$('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classList.remove('on'); };
 
 
 /* ---------- zone alarm (the cardio app, embedded whole — ported 2026-09-09) ----------
