@@ -120,6 +120,9 @@ public class FatigueCheckActivity extends Activity {
   }
 
   private static final long CALM_MS = 5 * 60000L, RECORD_FROM_MS = 2 * 60000L;
+  /* The heart page's test settles 10 minutes before its 3 recorded ones (Maxime, 2026-11-17);
+     the checks that ring keep their 2. */
+  private static final long MANUAL_RECORD_FROM_MS = 10 * 60000L, RECORD_MS = CALM_MS - RECORD_FROM_MS;
   private static final long SILENT_MS = 10000L;     // no packet for this long: say so
   private static final long FIND_MS = 3000L;        // how long a link someone else holds gets to show itself
   private static final float RR_MIN = 300f, RR_MAX = 2000f;
@@ -223,6 +226,30 @@ public class FatigueCheckActivity extends Activity {
   private static final double POOR_FRAC = 0.05;
   private TextView hrView, phaseView, clockView, hintView, chipView;
   private Ring ring;
+  /* The body's position during the strap test, from the strap's accelerometer (Maxime,
+     2026-11-16: "detected automatically", not picked). Each second is judged by the night's
+     rule (NightTrack.position: back, stomach, left, right, upright…); the seconds of the 3
+     recorded minutes are counted, and the position held longest is saved with the result.
+     A chest strap can't tell sitting from standing — both are "upright". */
+  private final int[] posSec = new int[NightTrack.POS.length];
+  private int movingSec, accN, lastPos = -2;      // lastPos: -2 nothing judged yet, -1 moving
+  private long accSecond;
+  private double accX, accY, accZ, accDev;
+  private TextView posView;
+  /* Sitting or standing (2026-11-17). Still, the two look alike to a chest strap — the tilt
+     and sway tried first (with a calibration) moved as much within one posture as between
+     the two. Movement tells them apart instead: steps mean standing, and stays standing
+     while still, until a short burst with the chest tipping (sitting down) — which turns a
+     known standing into sitting and a known sitting into standing. Lying forgets it. Before
+     any of that is seen, upright stays "upright". Kept across Auto's chained tests. */
+  private static final int UPRIGHT = 4;                         // NightTrack.POS[4]
+  private String upState;                    // "standing" / "sitting" / null: not known
+  private final double[] secMag = new double[64], secTilt = new double[64];
+  private int secN;
+  private final boolean[] walkRing = new boolean[3];
+  private int walkIdx, burstLen, burstWalk;
+  private double stillTilt = Double.NaN, burstTiltDev;
+  private int sitSec, standSec;              // recorded upright seconds, by what they were known as
   private Button connectBtn;
   private BluetoothLeScanner scanner;
   private ScanCallback scanCb;
@@ -406,7 +433,7 @@ public class FatigueCheckActivity extends Activity {
   /** "Step 2 of 3 · PVT" — where in the check this screen is. */
   private void head(String name){
     root.removeAllViews();
-    chipView = null; ring = null;      // the strap screen's, gone with it
+    chipView = null; ring = null; posView = null;      // the strap screen's, gone with it
     add(text(manual ? "HR / HRV — manual test" : (test ? "TEST · " : "") + "Step " + (index + 1) + " of " + steps.size(), 13, MUTED, false), 0);
     add(text(name, 26, TEXT, true), 6);
   }
@@ -502,7 +529,7 @@ public class FatigueCheckActivity extends Activity {
     // The heart rate inside a ring that fills over the test.
     FrameLayout ringBox = new FrameLayout(this);
     ring = new Ring(this, dp(10));
-    ringBox.addView(ring, new FrameLayout.LayoutParams(dp(236), dp(236), Gravity.CENTER));
+    ringBox.addView(ring, new FrameLayout.LayoutParams(dp(212), dp(212), Gravity.CENTER));
     LinearLayout mid = new LinearLayout(this);
     mid.setOrientation(LinearLayout.VERTICAL);
     mid.setGravity(Gravity.CENTER);
@@ -522,26 +549,41 @@ public class FatigueCheckActivity extends Activity {
     hintView = add(text("", 14, WARN, false), 10);
     // Its own line: the hint is cleared by the first beat, which comes at once on a kept link.
     if (!autoNote.isEmpty()){ add(text(autoNote, 14, WARN, false), 6); autoNote = ""; }
+    posView = add(text("Position: detecting…", 15, MUTED, true), 12);
     connectBtn = tonal(button("Connect sensor", false, this::pickSensor));
-    skipSettleBtn = tonal(button("Skip the 2 min — record now", false, this::skipSettle));
+    skipSettleBtn = tonal(button("Skip the " + (manual ? 10 : 2) + " min — record now", false, this::skipSettle));
     if (manual){
       autoRow();
+      button("I'm about to move", false, this::aboutToMove);
       button("Stop", false, this::finishCheck);
       showSitting();
     }
     else button("Skip the strap test", false, () -> { endStrap(); put("strap", status("skipped")); next(); });
 
-    recFrom = RECORD_FROM_MS; calmEnd = CALM_MS; skipAsked = false;
+    recFrom = manual ? MANUAL_RECORD_FROM_MS : RECORD_FROM_MS; calmEnd = recFrom + RECORD_MS; skipAsked = false;
     firstBeatAt = lastBeatAt = recFromWall = 0;
     // Sitting still since the last test: record at once. After the reset above, never before:
     // skipSettle() measures from firstBeatAt, and the previous test's (5 min old) made it a
     // no-op that still hid the Skip button — every chained test sat through 2:00 of settling
     // with no way to skip it (2026-11-16).
-    if (manual && auto) skipSettle();
+    // Only a test Auto chains skips: one started by hand (first, Run again, Restart after a
+    // move) settles its 10 minutes even with Auto on.
+    boolean chained = chainNext; chainNext = false;
+    if (manual && auto && chained) skipSettle();
     hrSum = 0; hrN = 0; dropped = 0; rr.clear();
     ectopic = 0; rrRaw.clear(); rrFlag.clear(); rrPending.clear(); rrRef = Float.NaN; rrRejectRun = 0;
+    java.util.Arrays.fill(posSec, 0); movingSec = 0; accN = 0; accSecond = 0; lastPos = -2;
+    sitSec = standSec = 0; secN = 0;
+    accX = accY = accZ = accDev = 0;
     strapLive = true;
 
+    startLink();
+  }
+
+  private void startTick(){ ui.postDelayed(tick, 500); }
+
+  /** Listen to the strap, and connect to it unless someone else already holds the link. */
+  private void startLink(){
     if (Build.VERSION.SDK_INT >= 31
         && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED){
       phaseView.setText("Bluetooth is not allowed for the app yet.");
@@ -549,9 +591,10 @@ public class FatigueCheckActivity extends Activity {
       return;
     }
     HrService.setBeatListener((bpm, rrMs) -> ui.post(() -> onBeats(bpm, rrMs)));
-    phaseView.setText("Looking for the strap — put it on, sit down.");
+    HrService.setAccListener(frame -> ui.post(() -> onAcc(frame)));
+    phaseView.setText("Looking for the strap — put it on, get into position.");
     // Auto kept the link this test asked for: the beats are already coming, nothing to connect.
-    if (ownsLink && HrService.isRunning()){ ui.postDelayed(tick, 500); return; }
+    if (ownsLink && HrService.isRunning()){ startTick(); return; }
     // Decided on the first attempt only: after "Run it again" the service this test started
     // may still be winding down, and must not be mistaken for a run's.
     if (foreignLink == null) foreignLink = HrService.isRunning();
@@ -570,7 +613,133 @@ public class FatigueCheckActivity extends Activity {
       ownsLink = !wasRunning;
       connect(address);
     }, wasRunning ? FIND_MS : 0);
-    ui.postDelayed(tick, 500);
+    startTick();
+  }
+
+  /** How a NightTrack.POS name reads on screen. */
+  static String positionLabel(String p){
+    if (p == null) return "";
+    switch (p){
+      case "back": return "Lying on the back";
+      case "stomach": return "Lying on the front";
+      case "left": return "Lying, left side";
+      case "right": return "Lying, right side";
+      case "upright": return "Upright";
+      case "sitting": return "Sitting";
+      case "standing": return "Standing";
+      case "headdown": return "Head down";
+      case "between": return "Between positions";
+      case "moving": return "Moving";
+      default: return p;
+    }
+  }
+
+  /** One PMD accelerometer frame (type 0x02, frame 0x01: int16 x, y, z in mG), as the night
+   *  reads it: summed over the second, judged when the second ends. */
+  private void onAcc(byte[] v){
+    if (!strapLive || v == null || v.length < 16 || (v[0] & 0xff) != 0x02 || (v[9] & 0xff) != 0x01) return;
+    long s = SystemClock.elapsedRealtime() / 1000;
+    if (s != accSecond){ judgeSecond(); accSecond = s; }
+    for (int i = 10; i + 5 < v.length; i += 6){
+      int x = (short) ((v[i] & 0xff) | (v[i + 1] << 8));
+      int y = (short) ((v[i + 2] & 0xff) | (v[i + 3] << 8));
+      int z = (short) ((v[i + 4] & 0xff) | (v[i + 5] << 8));
+      accX += x; accY += y; accZ += z; accN++;
+      double mag = Math.sqrt((double) x * x + (double) y * y + (double) z * z);
+      accDev += Math.abs(mag - 1000);
+      if (secN < secMag.length){
+        secMag[secN] = mag;
+        secTilt[secN] = Math.toDegrees(Math.atan2(z, -x));     // lean back from vertical
+        secN++;
+      }
+    }
+  }
+
+  /** The second just ended: the position held, or moving. Counted only while recording. */
+  private void judgeSecond(){
+    if (accN >= 5){
+      double gx = accX / accN, gy = accY / accN, gz = accZ / accN;
+      int p = NightTrack.position(gx, gy, gz, accDev / accN);
+      lastPos = p;
+      long el = firstBeatAt == 0 ? -1 : SystemClock.elapsedRealtime() - firstBeatAt;
+      boolean rec = el >= recFrom && el < calmEnd;
+      motion(gx, p);
+      if (rec){
+        if (p < 0) movingSec++; else posSec[p]++;
+        if (p == UPRIGHT){ if ("sitting".equals(upState)) sitSec++; else if ("standing".equals(upState)) standSec++; }
+      }
+      paintPosition();
+    }
+    secN = 0;
+    accX = accY = accZ = accDev = 0; accN = 0;
+  }
+
+  /** One second of movement read for sitting / standing (see upState). A walking second: the
+   *  body upright, its acceleration swinging (spread over 60 mG) one to four times — steps.
+   *  Two such seconds in three: standing. A burst of other movement (1–6 s, no steps) that tips
+   *  the chest 15° or more from where it was still, then stillness: sat down or stood up. */
+  private void motion(double gx, int p){
+    if (secN < 5) return;
+    double mean = 0, sd = 0, tilt = 0, tiltMax = 0;
+    for (int i = 0; i < secN; i++){ mean += secMag[i]; tilt += secTilt[i]; }
+    mean /= secN; tilt /= secN;
+    for (int i = 0; i < secN; i++){ double d = secMag[i] - mean; sd += d * d; }
+    sd = Math.sqrt(sd / secN);
+    int ups = 0;
+    for (int i = 1; i < secN; i++) if (secMag[i - 1] < mean && secMag[i] >= mean) ups++;
+    if (!Double.isNaN(stillTilt)) for (int i = 0; i < secN; i++) tiltMax = Math.max(tiltMax, Math.abs(secTilt[i] - stillTilt));
+
+    boolean lying = p >= 0 && p <= 3;
+    boolean walking = !lying && gx < -600 && sd >= 60 && ups >= 1 && ups <= 4;
+    walkRing[walkIdx = (walkIdx + 1) % walkRing.length] = walking;
+    int walks = 0;
+    for (boolean w : walkRing) if (w) walks++;
+    boolean still = sd < 45 && p >= 0;
+    String event = "";
+
+    if (lying){ upState = null; burstLen = 0; }
+    else if (walks >= 2){              // 2–3 s of steps is enough (Maxime, 2026-11-17)
+      if (!"standing".equals(upState)) event = "walking -> standing";
+      upState = "standing"; burstLen = 0;
+    } else if (!still){
+      burstLen++; if (walking) burstWalk++;
+      burstTiltDev = Math.max(burstTiltDev, tiltMax);
+    } else {
+      if (burstLen >= 1 && burstLen <= 6 && burstWalk == 0 && burstTiltDev >= 15 && upState != null){
+        upState = "standing".equals(upState) ? "sitting" : "standing";
+        event = "change -> " + upState;
+      }
+      burstLen = 0; burstWalk = 0; burstTiltDev = 0;
+      stillTilt = Double.isNaN(stillTilt) ? tilt : stillTilt * 0.7 + tilt * 0.3;
+    }
+    android.util.Log.d("Posture", String.format(Locale.US,
+      "pos=%d sd=%.0f ups=%d tilt=%.1f still=%.1f dev=%.1f walk=%b walks=%d burst=%d -> %s %s",
+      p, sd, ups, tilt, stillTilt, tiltMax, walking, walks, burstLen, upState, event));
+  }
+
+  /** The live position line: upright reads as standing or sitting once movement said which. */
+  private void paintPosition(){
+    if (posView == null) return;
+    int p = lastPos;
+    String shown = p == -2 ? null : p < 0 ? "moving" : p == UPRIGHT && upState != null ? upState : NightTrack.POS[p];
+    posView.setText(shown == null ? "Position: detecting…" : "Position: " + positionLabel(shown));
+    posView.setTextColor(p == -2 ? MUTED : p < 0 ? WARN : TEXT);
+  }
+
+  /** The position of the recorded minutes: the one held longest, "moving" if moving won,
+   *  null when the strap sent no accelerometer at all. */
+  private String heldPosition(){
+    judgeSecond();
+    int best = -1;
+    for (int i = 0; i < posSec.length; i++) if (posSec[i] > 0 && (best < 0 || posSec[i] > posSec[best])) best = i;
+    if (best < 0) return movingSec > 0 ? "moving" : null;
+    return posSec[best] >= movingSec ? NightTrack.POS[best] : "moving";
+  }
+
+  private void posture(boolean on){
+    if (!HrService.isRunning()) return;
+    try { startService(new Intent(this, HrService.class).setAction(HrService.ACTION_POSTURE).putExtra("on", on)); }
+    catch (Exception ignored){}
   }
 
   /** Auto as a switch on a card: what it does in one line, its state at a glance. */
@@ -600,12 +769,32 @@ public class FatigueCheckActivity extends Activity {
     addView(row, 14, false);
   }
 
+  /** Set right before Auto starts the next test, so that one records from its first beat. */
+  private boolean chainNext;
+
+  /**
+   * "I'm about to move" (Maxime, 2026-11-17): the test under way stops and nothing of it is
+   * saved; Auto, if on, waits too. Restart starts over — the 10 settling minutes, then Auto's
+   * tests one after the other as before. The strap is given back meanwhile.
+   */
+  private void aboutToMove(){
+    endStrap();
+    head("Strap test");
+    add(text("Paused", 22, TEXT, true), 22);
+    add(text("This test was stopped and not saved." + (auto
+      ? " Auto waits: Restart settles 10 minutes, then the tests run one after another again."
+      : " Restart settles 10 minutes, then records 3."), 15, MUTED, false), 10);
+    button("Restart", true, this::showStrap);
+    showSitting();
+    button("Done", false, this::finishCheck);
+  }
+
   /** The two settling minutes, skipped: the 3 recorded minutes start now (or at the first beat). */
   private void skipSettle(){
     skipAsked = true;
     long el = firstBeatAt == 0 ? 0 : SystemClock.elapsedRealtime() - firstBeatAt;
     if (el >= recFrom) return;           // already recording: nothing to skip, and the button stays as it is
-    recFrom = el; calmEnd = el + (CALM_MS - RECORD_FROM_MS);
+    recFrom = el; calmEnd = el + RECORD_MS;
     if (skipSettleBtn != null) skipSettleBtn.setVisibility(View.GONE);
   }
 
@@ -627,6 +816,7 @@ public class FatigueCheckActivity extends Activity {
     hrView.setText(String.valueOf(bpm));
     if (firstBeatAt == 0){
       firstBeatAt = now; hintView.setText("");
+      posture(true);     // the service is up now: ask it for the accelerometer
       if (connectBtn != null) connectBtn.setVisibility(View.GONE);
       stopScan();
     }
@@ -708,7 +898,7 @@ public class FatigueCheckActivity extends Activity {
     if (n < MIN_INTERVALS || Double.isNaN(h[1]) || hrN == 0){
       if (chain){
         autoNote = "Last test: only " + n + " beat-to-beat intervals — nothing saved. Check the contact.";
-        showStrap();
+        chainNext = true; showStrap();
         return;
       }
       add(text("Not enough beats", 22, WARN, true), 22);
@@ -739,22 +929,39 @@ public class FatigueCheckActivity extends Activity {
       r.put("meanRr", Math.round(h[2]));
       r.put("from", recFromWall);
       r.put("to", toWall);
+      String pos = heldPosition();
+      // Upright: standing or sitting when movement said which for most of the recorded seconds.
+      if (NightTrack.POS[UPRIGHT].equals(pos)){
+        int up = posSec[UPRIGHT];
+        if (standSec * 2 > up) pos = "standing";
+        else if (sitSec * 2 > up) pos = "sitting";
+      }
+      if (pos != null){
+        r.put("position", pos);
+        JSONObject ps = new JSONObject();
+        for (int i = 0; i < posSec.length; i++) if (posSec[i] > 0) ps.put(NightTrack.POS[i], posSec[i]);
+        if (movingSec > 0) ps.put("moving", movingSec);
+        if (sitSec > 0) ps.put("sitting", sitSec);
+        if (standSec > 0) ps.put("standing", standSec);
+        r.put("positionSec", ps);
+      }
     } catch (Exception ignored){}
     put("strap", r);
     statCards(String.valueOf(hr), "bpm · heart rate", TEXT,
               String.valueOf(rmssd), "ms · HRV (RMSSD)", poor ? WARN : GOOD);
+    if (r.has("position")) add(text(positionLabel(r.optString("position")), 15, TEXT, true), 14);
     add(text("Averaged over the 3 recorded minutes, " + n + " beat-to-beat intervals"
       + (dropped > 0 ? ", " + dropped + " left out as lost contact" : "")
       + (ectopic > 0 ? ", " + ectopic + " left out as extra or missed beats" : ""), 14, MUTED, false), 0);
     if (poor){
       add(text("Unreliable: " + (dropped + ectopic) + " of " + rrFlag.size()
         + " intervals were left out (over 5%), so this HRV isn't counted. "
-        + "Wet the electrodes, sit still and run it again.", 15, WARN, false), 14);
+        + "Wet the electrodes, keep still and run it again.", 15, WARN, false), 14);
       if (!manual) button("Run it again", false, this::showStrap);
     }
     if (manual){
       saveManual(r, poor);
-      if (chain){ showStrap(); return; }
+      if (chain){ chainNext = true; showStrap(); return; }
       showSitting();
       button("Run again", true, this::showStrap);
       button("Done", false, this::finishCheck);
@@ -832,10 +1039,11 @@ public class FatigueCheckActivity extends Activity {
     if (!strapLive) return;
     FatigueChecks.configureStrap(this, address);
     hintView.setText("");
-    phaseView.setText("Connecting to the sensor — put it on, sit down.");
+    phaseView.setText("Connecting to the sensor — put it on, get into position.");
     HrService.setBeatListener((bpm, rrMs) -> ui.post(() -> onBeats(bpm, rrMs)));
+    HrService.setAccListener(frame -> ui.post(() -> onAcc(frame)));
     ui.removeCallbacks(tick);
-    ui.postDelayed(tick, 500);
+    startTick();
     // Nobody held the service: this test started it, so this test lets go of it.
     if (!HrService.isRunning()) ownsLink = true;
     connect(address);
@@ -883,7 +1091,8 @@ public class FatigueCheckActivity extends Activity {
       stageUpload(rec);
     } catch (Exception ignored){}
     sitting.add(new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)) + " — "
-      + strap.optDouble("hr") + " bpm · " + strap.optDouble("rmssd") + " ms" + (poor ? " (unreliable)" : ""));
+      + strap.optDouble("hr") + " bpm · " + strap.optDouble("rmssd") + " ms" + (poor ? " (unreliable)" : "")
+      + (strap.has("position") ? " · " + positionLabel(strap.optString("position")) : ""));
   }
 
   /** This sitting's results, oldest first. */
@@ -935,6 +1144,8 @@ public class FatigueCheckActivity extends Activity {
     strapLive = false; recording = false;
     ui.removeCallbacks(tick);
     HrService.setBeatListener(null);
+    HrService.setAccListener(null);
+    if (!keepLink) posture(false);     // Auto keeps it for the next test
     if (ownsLink && !keepLink){
       ownsLink = false;
       try {

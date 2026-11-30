@@ -60,6 +60,9 @@ public class HrService extends Service {
     public static final String ACTION_GPS = "com.maxbriand.audiotimer.GPS";
     /** Night tracking on/off (NightTrack): the strap held through the night, one line a minute. */
     public static final String ACTION_NIGHT = "com.maxbriand.audiotimer.NIGHT";
+    /** Accelerometer on/off for the strap test, so it can tell the body's position
+     *  (2026-11-16). The frames go to the AccListener; the night's rule judges them. */
+    public static final String ACTION_POSTURE = "com.maxbriand.audiotimer.POSTURE";
 
     private static final String CHANNEL = "zone_alarm_session";
     private static final int NOTIFICATION_ID = 1;
@@ -121,6 +124,13 @@ public class HrService extends Service {
     private static volatile BeatListener beatListener;
     public static void setBeatListener(BeatListener l) { beatListener = l; }
 
+    /** Raw PMD accelerometer frames, for the strap test's position (ACTION_POSTURE). */
+    public interface AccListener {
+        void onAcc(byte[] frame);
+    }
+    private static volatile AccListener accListener;
+    public static void setAccListener(AccListener l) { accListener = l; }
+
     private static volatile boolean running;
     /** Lets the plugin address a live engine without ever starting one by accident. */
     public static boolean isRunning() { return running; }
@@ -142,6 +152,8 @@ public class HrService extends Service {
     private volatile boolean liveOn;
     // A tracked night in progress — read on BLE binder threads like liveOn.
     private volatile boolean nightOn;
+    // A strap test wants the accelerometer for the body's position.
+    private volatile boolean postureOn;
     private static final long NIGHT_WAKE_MS = 14 * 60 * 60 * 1000L;
 
     // One GATT operation at a time: Android silently drops overlapping ops, so
@@ -327,6 +339,13 @@ public class HrService extends Service {
                     // and the cool down opens on a later sample at the range low.
                 }
                 break;
+            case ACTION_POSTURE:
+                boolean po = i.getBooleanExtra("on", false);
+                if (po == postureOn) break;
+                postureOn = po;
+                if (po) startPosture();
+                else if (gatt != null && connected && !liveOn && !nightOn) writePmd(gatt, PMD_STOP_ACC);
+                break;
             case ACTION_LIVE:
                 boolean on = i.getBooleanExtra("on", false);
                 if (on == liveOn) break;
@@ -357,6 +376,15 @@ public class HrService extends Service {
         writePmd(g, PMD_START_ACC_NIGHT);      // refused if the live page already runs it at 50 Hz — same frames either way
     }
 
+    /** The strap test's position: the same 25 Hz stream the night asks for. */
+    private void startPosture() {
+        if (gatt == null || !connected) return;   // retried from onServicesDiscovered
+        final BluetoothGatt g = gatt;
+        subscribePmd(g, PMD_CTRL);
+        subscribePmd(g, PMD_DATA);
+        writePmd(g, PMD_START_ACC_NIGHT);      // refused if already running — same frames either way
+    }
+
     /** The wake-up: write the minute in hand, close the night, and let the strap go unless a
      *  run or the live page still wants it. */
     private void endNight() {
@@ -365,7 +393,7 @@ public class HrService extends Service {
         NightTrack.end(this);
         NightTrack.reset();
         nightOn = false;
-        if (gatt != null && connected && !liveOn) writePmd(gatt, PMD_STOP_ACC);
+        if (gatt != null && connected && !liveOn && !postureOn) writePmd(gatt, PMD_STOP_ACC);
         if (phase != PHASE_ACTIVE && !liveOn) {
             wantConnected = false;
             engine.postDelayed(() -> { if (!nightOn && phase != PHASE_ACTIVE && !liveOn) { closeGatt(); stopSelf(); } }, 800);
@@ -414,7 +442,7 @@ public class HrService extends Service {
         if (gatt == null || !connected) return;
         final BluetoothGatt g = gatt;
         writePmd(g, PMD_STOP_ECG);
-        if (!nightOn) writePmd(g, PMD_STOP_ACC);   // the night still needs the accelerometer
+        if (!nightOn && !postureOn) writePmd(g, PMD_STOP_ACC);   // the night or a strap test still needs the accelerometer
     }
 
     private void subscribePmd(BluetoothGatt g, UUID chUuid) {
@@ -774,6 +802,7 @@ public class HrService extends Service {
                 push();
                 if (liveOn) startLive();   // live page open across a reconnect
                 if (nightOn) startNight();  // a strap that dropped at 3 a.m. and came back
+                if (postureOn) startPosture();
             });
         }
 
@@ -793,6 +822,8 @@ public class HrService extends Service {
             else if (PMD_DATA.equals(ch.getUuid())) {
                 emitLiveBytes("pmd", value);
                 if (nightOn) NightTrack.onAcc(HrService.this, value);
+                AccListener al = accListener;
+                if (al != null) al.onAcc(value);
             }
         }
 

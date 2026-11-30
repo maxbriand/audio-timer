@@ -343,9 +343,17 @@ def check_day(r):
     return day.strftime("%Y-%m-%d")
 
 
+# The manual test's body position, detected by the strap's accelerometer (2026-11-16) with
+# the night's names (NightTrack.POS); an upright test is told "sitting" or "standing" from
+# its tilt and sway once the phone has learnt them, or by a tap — "upright" when neither.
+POSITIONS = {"back": "lying back", "stomach": "lying front", "left": "lying left",
+             "right": "lying right", "upright": "upright", "sitting": "sitting",
+             "standing": "standing", "headdown": "head down", "between": "between", "moving": "moving"}
+
+
 def load_fatigue_checks():
     """Returns (columns, values, manual): the ordered column names, {column: {day: value}},
-    and {day: "HH:MM HR/HRV; …"} for the manual tests."""
+    and {day: "HH:MM HR/HRV [position]; …"} for the manual tests."""
     runs = []
     for f in sorted(FATIGUE_DIR.glob("*.json")):
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.json", f.name):
@@ -370,7 +378,9 @@ def load_fatigue_checks():
                 except (KeyError, AttributeError, ValueError):
                     continue
                 hrv = "—" if st.get("quality") == "poor" or st.get("rmssd") is None else f"{st['rmssd']:g}"
-                manual.setdefault(day, []).append(f"{t:%H:%M} {st['hr']:g}/{hrv}")
+                # The body position, since 2026-11-16: "14:05 62/48 upright; 14:12 58/61 lying left".
+                pos = POSITIONS.get(st.get("position"), st.get("position") or "")
+                manual.setdefault(day, []).append(f"{t:%H:%M} {st['hr']:g}/{hrv}" + (f" {pos}" if pos else ""))
             continue
         try:
             key = (r["anchor"], int(r["offsetMin"]))
