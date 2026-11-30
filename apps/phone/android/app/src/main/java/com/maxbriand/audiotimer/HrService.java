@@ -172,6 +172,7 @@ public class HrService extends Service {
     private static final String PREFS_SETTINGS = "zone-settings";
     private int hrmax = 189, resting = 57;             // profile, 0 = unset
     private boolean vibOn = true, sndOn = false;
+    private int ringVol = 50;                          // % of the media volume for the max ring, 0 = as is
 
     // session
     private int phase = PHASE_READY;
@@ -323,6 +324,7 @@ public class HrService extends Service {
                     if ("low".equals(outDir)) { outSince = 0; outDir = null; alerting = false; alerts.cancel(); }
                     // Mid-climb: the climb stops here and the part's rest starts now.
                     if (stage == ST_REACH) { stage = ST_REST; maxAt = SystemClock.elapsedRealtime(); maxHit = false; }
+                    heldSince = 0;
                     // The tap closes nothing by itself (Maxime, 2026-10-04): the rest goes on,
                     // and the cool down opens on a later sample at the range low.
                 }
@@ -478,10 +480,11 @@ public class HrService extends Service {
         resting = i.getIntExtra("resting", resting);
         vibOn = i.getBooleanExtra("vib", vibOn);
         sndOn = i.getBooleanExtra("snd", sndOn);
+        ringVol = i.getIntExtra("vol", ringVol);
         getSharedPreferences(PREFS_SETTINGS, MODE_PRIVATE).edit()
             .putInt("min", min).putInt("max", max).putInt("delay", delaySec)
             .putInt("hrmax", hrmax).putInt("resting", resting)
-            .putBoolean("vib", vibOn).putBoolean("snd", sndOn).apply();
+            .putBoolean("vib", vibOn).putBoolean("snd", sndOn).putInt("vol", ringVol).apply();
     }
 
     private void loadSettings() {
@@ -490,6 +493,7 @@ public class HrService extends Service {
         min = p.getInt("min", min); max = p.getInt("max", max); delaySec = p.getInt("delay", delaySec);
         hrmax = p.getInt("hrmax", hrmax); resting = p.getInt("resting", resting);
         vibOn = p.getBoolean("vib", vibOn); sndOn = p.getBoolean("snd", sndOn);
+        ringVol = p.getInt("vol", ringVol);
     }
 
     private void startSession(boolean asWalk) {
@@ -498,6 +502,7 @@ public class HrService extends Service {
         // until the heart rate has reached the min once (reachedMin).
         phase = PHASE_ACTIVE;
         startedAt = SystemClock.elapsedRealtime();
+        heldSince = 0;
         endedAt = 0;
         tIn = 0;
         for (int i = 0; i < NB; i++) tBand[i] = 0;
@@ -624,14 +629,34 @@ public class HrService extends Service {
         maxHit = false;
     }
 
+    // A limit counts as crossed only once the rate has stayed past it for the alert delay
+    // (Maxime, 2026-11-30): a single second at 155 used to open the rest, so a climb could
+    // end on one touch of the high. `heldSince` is when the rate first went past the limit
+    // the stage is waiting on, 0 while it is not past. The switch happens at the end of the
+    // delay, not at `heldSince`: that is when the ring (or the below-range alarm) sounds, and
+    // the running goes on until then — so the time and the GPS up to it belong to the stage
+    // before (Maxime, 2026-12-01).
+    private long heldSince = 0;
+
+    private boolean held(boolean past, long now) {
+        if (!past) { heldSince = 0; return false; }
+        if (heldSince == 0) heldSince = now;
+        return now - heldSince >= delaySec * 1000L;
+    }
+
     /** The stage machine, one step at a time. */
     private void stepStages(long now) {
-        if (stage == ST_WARMUP && hr >= min) closeStage(now, ST_REACH);
-        if (stage == ST_REACH) {
-            if (hr >= max) { stage = ST_REST; maxAt = now; maxHit = true; alerts.partDone(vibOn, sndOn); }
-            else if (cool && hr < min) closeStage(now, ST_COOLDOWN);
-        } else if (stage == ST_REST && hr <= min) {
-            closeStage(now, cool ? ST_COOLDOWN : ST_REACH);
+        if (stage == ST_WARMUP) {
+            if (held(hr >= min, now)) { heldSince = 0; closeStage(now, ST_REACH); }
+        } else if (stage == ST_REACH) {
+            boolean up = hr >= max, down = cool && hr < min;
+            if (held(up || down, now)) {
+                heldSince = 0;
+                if (up) { stage = ST_REST; maxAt = now; maxHit = true; alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS); }
+                else closeStage(now, ST_COOLDOWN);
+            }
+        } else if (stage == ST_REST) {
+            if (held(hr <= min, now)) { heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH); }
         }
     }
 

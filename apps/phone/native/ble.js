@@ -84,13 +84,15 @@ if (Capacitor.isNativePlatform()) {
     onState(cb) {
       ZoneService.addListener('state', cb);
     },
-    // The settings go with the start (s: min, max, delay, hrmax, resting, vib, snd).
+    // The settings go with the start (s: min, max, delay, hrmax, resting, vib, snd, vol).
     start(walk, s) { ZoneService.session(Object.assign({}, s || {}, { start: true, walk: !!walk })).catch(() => {}); },
     end() { ZoneService.session({ start: false }).catch(() => {}); },
     // Cool down pressed (or taken back): the below-range alarm goes quiet and the next
     // drop under the range low opens the cool down instead of another part.
     cooldown(on) { ZoneService.cooldown({ on }).catch(() => {}); },
     settings(s) { ZoneService.settings(s).catch(() => {}); },
+    // The max ring, 3 s of it, at the ring volume `vol` (%) — the Test button in settings.
+    ringTest(vol) { ZoneService.ringTest({ vol }).catch(() => {}); },
     // GPS for the run's speed: on while the run screen shows (the first time asks for
     // location), so it has a fix before the start tap; the engine holds it through a session.
     gps(on) { ZoneService.gps({ on: !!on }).catch(() => {}); }
