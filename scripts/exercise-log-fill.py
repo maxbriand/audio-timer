@@ -54,6 +54,23 @@ COLUMNS = ["activity", "date", "peak", "max_set", "start", "end", "low_set", "al
            "rest_bpm", "total_min", "m_min", "r_min", "total_run", "parts", "m_kmh", "r_kmh", "walk_kmh", "vlight_min", "light_min", "mod_min", "vig_min",
            "over90_min", "warmup"] + \
           [f"{k}{i}" for i in range(1, 7) for k in ("m", "r")] + ["cooldown", "rpe", "note"]
+# A run has as many parts as Maxime decides — 5, often 6 to 8, sometimes more (2026-12-01).
+# The file always has the mN/rN pairs up to MIN_PART_COLS, and gains the next pairs the
+# first time a run has more parts; a pair once in the file stays there.
+MIN_PART_COLS = 8
+
+
+def columns(n):
+    """COLUMNS with the mN/rN pairs running to part n (never fewer than six)."""
+    at = COLUMNS.index("cooldown")
+    pairs = [f"{k}{i}" for i in range(1, max(n, 6) + 1) for k in ("m", "r")]
+    return [c for c in COLUMNS[:at] if not re.fullmatch(r"[mr]\d+", c)] + pairs + COLUMNS[at:]
+
+
+def part_cols(header):
+    """The highest part number among the file's mN/rN columns."""
+    nums = [int(m.group(1)) for c in header for m in [re.fullmatch(r"[mr](\d+)", c)] if m]
+    return max(nums, default=0)
 
 if len(sys.argv) < 2:
     sys.exit("usage: exercise-log-fill.py <exercise-log.csv> [cardio-sessions-dir]")
@@ -149,12 +166,12 @@ def row_for(day, sessions):
     counts = [s["parts"] for s in ss if isinstance(s.get("parts"), int) and s["parts"] > 0]
     row["parts"] = sum(counts) if counts else ""
     if real and one and isinstance(one.get("partsDetail"), list):
-        for i, p in enumerate(one["partsDetail"][:6], start=1):
+        for i, p in enumerate(one["partsDetail"], start=1):
             if isinstance(p, dict):
                 row[f"m{i}"] = mmss(p.get("toMax"))
                 row[f"r{i}"] = mmss(p.get("recovery"))
 
-    # Every part of every session, not just the six with columns; a session from a build
+    # Every part of every session; a session from a build
     # that did not record its parts adds nothing, and a day none of whose did stays blank.
     parts = [p for s in ss if isinstance(s.get("partsDetail"), list)
              for p in s["partsDetail"] if isinstance(p, dict)]
@@ -181,8 +198,6 @@ def row_for(day, sessions):
     notes = []
     if len(ss) > 1:
         notes.append(f"{len(ss)} sessions this day — totals summed, per-part columns left blank")
-    if real and one and isinstance(one.get("partsDetail"), list) and len(one["partsDetail"]) > 6:
-        notes.append(f"{len(one['partsDetail'])} parts, beyond the m6/r6 columns")
     # Brisk walk or run: the app asks since 2026-09-26. A session from before carries no
     # answer, and a day holding one stays blank rather than guessed.
     kinds = [ACTIVITY.get(s.get("activity")) for s in ss]
@@ -204,11 +219,12 @@ def seconds_of(mmss_text):
 
 
 def sum_parts(row):
-    """A hand-written row's m_min / r_min, from its m1..m6 / r1..r6 cells when it has any."""
+    """A hand-written row's m_min / r_min, from its mN / rN cells when it has any."""
     for key, k in (("m_min", "m"), ("r_min", "r")):
         if str(row.get(key) or "").strip():
             continue
-        vals = [v for v in (seconds_of(row.get(f"{k}{i}")) for i in range(1, 7)) if v is not None]
+        vals = [v for v in (seconds_of(row.get(f"{k}{i}")) for i in range(1, part_cols(row) + 1))
+                if v is not None]
         row[key] = minutes(sum(vals)) if vals else ""
 
 
@@ -232,6 +248,12 @@ def main():
         existing = list(reader)
         header = reader.fieldnames or []
     by_date = {r["date"]: r for r in existing}
+    sessions_by_day = load_sessions()
+    # As many mN/rN pairs as the longest run asks for (see MIN_PART_COLS).
+    longest = max((len(s["partsDetail"]) for v in sessions_by_day.values() for _, s in v
+                   if isinstance(s.get("partsDetail"), list)), default=0)
+    global COLUMNS
+    COLUMNS = columns(max(MIN_PART_COLS, longest, part_cols(header)))
     # The file's own column order wins (Maxime reorders it in vd, 2026-09-30); a column this
     # tool knows and the file lacks is added at the end.
     fields = list(header)
@@ -241,7 +263,7 @@ def main():
             fields.insert(fields.index(prev) + 1 if prev in fields else len(fields), c)
 
     added = updated = kept = 0
-    for day, sessions in load_sessions().items():
+    for day, sessions in sessions_by_day.items():
         fresh = row_for(day, sessions)
         old = by_date.get(day)
         if old is None:
