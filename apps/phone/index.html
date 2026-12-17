@@ -984,6 +984,7 @@
   #toolgrid .evicon{background:var(--surface-2)}
   #toolgrid button[hidden]{display:none}
   .eventbtn.tool .evlast{color:var(--muted)}
+  .rpct{display:block;margin-top:5px;font-size:12px;color:var(--muted);text-align:center}
 </style>
 </head>
 <body>
@@ -1479,8 +1480,8 @@
          are the ones zone alarm's script binds; it does not care where they sit. -->
     <section class="setcat" data-cat="running" hidden>
       <div class="setrow runnums">
-        <div><label for="min">Range low</label><input id="min" class="syncin" type="number" inputmode="numeric" value="110" min="40" max="230"></div>
-        <div><label for="max">Range high</label><input id="max" class="syncin" type="number" inputmode="numeric" value="170" min="40" max="230"></div>
+        <div><label for="min">Range low</label><input id="min" class="syncin" type="number" inputmode="numeric" value="110" min="40" max="230"><small class="rpct" id="minPct"></small></div>
+        <div><label for="max">Range high</label><input id="max" class="syncin" type="number" inputmode="numeric" value="170" min="40" max="230"><small class="rpct" id="maxPct"></small></div>
         <div><label for="delay">Alert after (s)</label><input id="delay" class="syncin" type="number" inputmode="numeric" value="10" min="0" max="120"></div>
       </div>
       <p>A run's part is the climb to the range high, then the rest back down to the range low.</p>
@@ -5857,10 +5858,30 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   }
   bindOpt('hrmax','hrmax',100,230); bindOpt('resting','resting',30,150);
 
+  /* Under Range low / high: the % of heart-rate reserve each one is, and its intensity, from
+     Max bpm and Resting bpm (Karvonen, the same as the bands) — Maxime, 2026-12-18. Live
+     while typing; nothing shown without both ends of the reserve. */
+  const INTENSITY = ['very light', 'light', 'moderate', 'vigorous', 'near max'];
+  function paintRangePct(){
+    const mx = parseInt($('hrmax').value, 10), rs = parseInt($('resting').value, 10);
+    for (const id of ['min', 'max']){
+      const out = $(id + 'Pct'), v = parseInt($(id).value, 10);
+      if (!(mx > rs && rs > 0 && v > 0)){ out.textContent = ''; continue; }
+      const pct = Math.round((v - rs) * 100 / (mx - rs));
+      let b = 0; for (let i = 0; i < NB; i++) if (pct >= BAND_LO[i] && pct < BAND_HI[i]) b = i;
+      out.textContent = pct + '% · ' + INTENSITY[b];
+    }
+  }
+  for (const id of ['min', 'max', 'hrmax', 'resting']){
+    $(id).addEventListener('input', paintRangePct);
+    $(id).addEventListener('change', paintRangePct);
+  }
+
   // restore the loaded settings into the inputs
   $('min').value = settings.min; $('max').value = settings.max; $('delay').value = settings.delay;
   $('ringvol').value = settings.vol;
   $('hrmax').value = settings.hrmax; $('resting').value = settings.resting;
+  paintRangePct();
   $('vib').setAttribute('aria-pressed', settings.vib);
   $('vib').textContent = settings.vib ? 'Vibration on' : 'Vibration off';
   $('snd').setAttribute('aria-pressed', settings.snd);
