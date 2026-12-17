@@ -684,7 +684,12 @@ public class HrService extends Service {
                 else closeStage(now, ST_COOLDOWN);
             }
         } else if (stage == ST_REST) {
-            if (held(hr <= min, now)) { heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH); }
+            // The rest is over at the range low: the same 10 s ring as the high (Maxime,
+            // 2026-12-18 — the low was silent, so the end of a rest went unnoticed).
+            if (held(hr <= min, now)) {
+                heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH);
+                alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS);
+            }
         }
     }
 
