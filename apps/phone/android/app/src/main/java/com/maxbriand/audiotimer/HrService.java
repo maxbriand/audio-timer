@@ -664,10 +664,9 @@ public class HrService extends Service {
     // delay, not at `heldSince`: that is when the ring (or the below-range alarm) sounds, and
     // the running goes on until then — so the time and the GPS up to it belong to the stage
     // before (Maxime, 2026-12-01).
-    // Two edges differ (Maxime, 2026-12-18). The warm-up still needs the hold at the low, but
-    // part 1 is dated from the first instant at the low, the start of that hold. And the end
-    // of a rest takes no hold at all: the first sample back at the low rings, closes the
-    // part and opens the next climb. The climb's end keeps the hold: toMax runs to the ring.
+    // The low takes no hold at all (Maxime, 2026-12-18): the first sample at the range low
+    // ends the warm-up (part 1 starts there), and ends a rest — it rings, closes the part
+    // and opens the next climb. The climb's end keeps the hold: toMax runs to the ring.
     private long heldSince = 0;
 
     private boolean held(boolean past, long now) {
@@ -679,7 +678,7 @@ public class HrService extends Service {
     /** The stage machine, one step at a time. */
     private void stepStages(long now) {
         if (stage == ST_WARMUP) {
-            if (held(hr >= min, now)) { long at = heldSince; heldSince = 0; closeStage(at, ST_REACH); }
+            if (hr >= min) { heldSince = 0; closeStage(now, ST_REACH); }
         } else if (stage == ST_REACH) {
             boolean up = hr >= max, down = cool && hr < min;
             if (held(up || down, now)) {

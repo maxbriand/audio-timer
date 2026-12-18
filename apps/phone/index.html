@@ -5429,8 +5429,8 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // A limit counts as crossed only once the rate has stayed past it for the alert delay
   // (Maxime, 2026-11-30) — the same rule as HrService. The switch happens at the end of the
   // delay, when the ring sounds: the running goes on until then (Maxime, 2026-12-01).
-  // As in HrService (Maxime, 2026-12-18): part 1 is dated from the start of the warm-up's
-  // hold at the low, and the end of a rest takes no hold — the first sample at the low.
+  // As in HrService (Maxime, 2026-12-18): the low takes no hold — the first sample at the
+  // range low ends the warm-up and ends a rest.
   let heldSince = 0;
   function held(past, now){
     if (!past){ heldSince = 0; return false; }
@@ -5442,7 +5442,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (walk) return;
     const now = Date.now();
     if (stage === 'warmup'){
-      if (held(hr >= settings.min, now)){ const at = heldSince; heldSince = 0; closeStage(at, 'reach'); }
+      if (hr >= settings.min){ heldSince = 0; closeStage(now, 'reach'); }
     } else if (stage === 'reach'){
       const up = hr >= settings.max, down = cool && hr < settings.min;
       if (held(up || down, now)){
