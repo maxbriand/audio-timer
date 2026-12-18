@@ -491,8 +491,8 @@
   .zone .field.wide input{text-align:left;font:500 14px/1 var(--mono);padding:10px}
   .zone #syncStatus.bad{color:#FFC9C4}
   .zone #pmax{font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-top:8px;min-height:13px}
-  .zone #partsDlg, .zone #setDlg, .zone #rpeDlg{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;border:1px solid var(--line);background:#121821;color:var(--txt);border-radius:16px;padding:18px;width:calc(100% - 28px);max-width:430px;max-height:82dvh;overflow:auto}
-  .zone #partsDlg::backdrop, .zone #setDlg::backdrop, .zone #rpeDlg::backdrop{background:rgba(0,0,0,.62)}
+  .zone #partsDlg, .zone #setDlg, .zone #rpeDlg, .zone #avgDlg{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;border:1px solid var(--line);background:#121821;color:var(--txt);border-radius:16px;padding:18px;width:calc(100% - 28px);max-width:430px;max-height:82dvh;overflow:auto}
+  .zone #partsDlg::backdrop, .zone #setDlg::backdrop, .zone #rpeDlg::backdrop, .zone #avgDlg::backdrop{background:rgba(0,0,0,.62)}
   .zone #rpeGrid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:14px}
   .zone #rpeGrid button{border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--txt);
     border-radius:9px;padding:12px 0;font:700 15px/1 var(--mono);cursor:pointer}
@@ -500,6 +500,11 @@
   .zone #rpeNote{width:100%;margin-top:12px;background:rgba(0,0,0,.3);border:1px solid var(--line);
     border-radius:9px;color:var(--txt);font:400 13px/1.5 var(--mono);padding:10px;min-height:64px;resize:vertical}
   .zone #rpeFoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .zone #avgGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .zone #avgGrid div{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(0,0,0,.3)}
+  .zone #avgGrid em{display:block;font-style:normal;font-size:13px;color:var(--dim)}
+  .zone #avgGrid b{display:block;margin-top:6px;font:700 26px/1.1 var(--mono)}
+  .zone #avgClose{width:100%;margin-top:14px;padding:15px}
   .zone #partsTitle, .zone #setTitle{font:700 16px/1.2 var(--sans);letter-spacing:.02em}
   .zone #partsHint{margin-top:6px;font:400 11.5px/1.5 var(--mono);color:var(--dim)}
   .zone .plist{list-style:none;margin:14px 0 0}
@@ -787,10 +792,10 @@
   .zone .partsbar .ghost{border-radius:999px}
 
   /* --- the run's dialogs (effort, parts) --- */
-  .zone #partsDlg,.zone #setDlg,.zone #rpeDlg{border-radius:24px;padding:22px 18px 18px;background:#161b22;
+  .zone #partsDlg,.zone #setDlg,.zone #rpeDlg,.zone #avgDlg{border-radius:24px;padding:22px 18px 18px;background:#161b22;
     box-shadow:0 20px 60px rgba(0,0,0,.6)}
-  .zone #rpeDlg h2,.zone #partsTitle{font:700 20px/1.25 var(--sans)}
-  .zone #rpeHint,.zone #partsHint{margin-top:8px;font:400 13.5px/1.5 system-ui,-apple-system,Roboto,sans-serif;color:var(--dim)}
+  .zone #rpeDlg h2,.zone #avgDlg h2,.zone #partsTitle{font:700 20px/1.25 var(--sans)}
+  .zone #rpeHint,.zone #avgHint,.zone #partsHint{margin-top:8px;font:400 13.5px/1.5 system-ui,-apple-system,Roboto,sans-serif;color:var(--dim)}
   .zone #rpeGrid{gap:8px;margin-top:16px}
   .zone #rpeGrid button{padding:14px 0;border-radius:12px;font-size:16px;border-width:1.5px}
   /* effort 0–10 runs green to red, so the scale reads at a glance */
@@ -931,7 +936,7 @@
     #sheet.on .sheetbox,#eventsheet.on .sheetbox,#wakesheet.on .sheetbox,#fcsheet.on .sheetbox,
     #nightsheet.on .sheetbox,#entrysheet.on .sheetbox{animation:sheetup .24s cubic-bezier(.2,.8,.2,1)}
     #logsheet.on .sheetbox,#setsheet.on .sheetbox,.zone .page.open .inner{animation:pagein .2s ease-out}
-    .zone #partsDlg[open],.zone #rpeDlg[open]{animation:fadein .18s ease-out}
+    .zone #partsDlg[open],.zone #rpeDlg[open],.zone #avgDlg[open]{animation:fadein .18s ease-out}
     #player.on{animation:sheetup .24s cubic-bezier(.2,.8,.2,1)}
   }
 
@@ -1199,6 +1204,19 @@
     <button id="rpeSave" class="ghost">Save</button>
     <button id="rpeSkip" class="ghost">Skip</button>
   </div>
+</dialog>
+
+<!-- Shown right after the effort screen, for a run: the averages over its parts, as the
+     exercise log's mN (time to reach) and rN (time to rest) columns hold them. -->
+<dialog id="avgDlg" aria-labelledby="avgTitle" aria-describedby="avgHint">
+  <h2 id="avgTitle">This run's averages</h2>
+  <p id="avgHint">Over the <b id="avgParts">0</b> parts: the climb to the range high, then
+    the rest back down.</p>
+  <div id="avgGrid">
+    <div><em>time to reach</em><b id="avgReach">—</b></div>
+    <div><em>time to rest</em><b id="avgRest">—</b></div>
+  </div>
+  <button id="avgClose" class="ghost">Close</button>
 </dialog>
 
 
@@ -5808,7 +5826,23 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     }
     rpeFor = null; rpePick = null;
     $('rpeDlg').close();
+    showAverages(e);
   }
+  /* The second end screen (Maxime, 2026-12-18): the session's average time to reach and
+     time to rest — the mean of the parts' toMax and recovery (the exercise log's mN and rN),
+     over the parts that have one. A run with none shows "—". A walk has no parts: no screen. */
+  const avgOf = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  function showAverages(e){
+    if (!e || e.activity === 'walk') return;
+    const d = e.partsDetail || [];
+    const reach = avgOf(d.map(p => p.toMax)), rest = avgOf(d.map(p => p.recovery));
+    $('avgParts').textContent = d.length;
+    $('avgReach').textContent = reach == null ? '—' : fmt(Math.round(reach));
+    $('avgRest').textContent = rest == null ? '—' : fmt(Math.round(rest));
+    $('avgDlg').showModal();
+  }
+  $('avgClose').addEventListener('click', () => $('avgDlg').close());
   $('rpeSave').addEventListener('click', () => closeRpe(true));
   $('rpeSkip').addEventListener('click', () => closeRpe(false));
 
