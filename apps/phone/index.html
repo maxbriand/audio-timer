@@ -4878,7 +4878,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // (`maxHit` false — no time to reach, the high never was) and the rest runs to the low
   // like any other; only then does the cool down begin (Maxime, 2026-09-25). A brisk walk
   // (`walk`) has no stages at all: one session — time, bands and peak, no parts, no alerts.
-  let parts = [], stage = 'warmup', partStart = 0, maxAt = 0, reachEnd = 0, partIn = 0, cool = false;
+  let parts = [], stage = 'warmup', partStart = 0, maxAt = 0, partIn = 0, cool = false;
   let maxHit = false, walk = false;
   // Anything shorter than this is the heart wavering across a limit, not a part of the run:
   // its time joins the part before.
@@ -5179,7 +5179,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // and the rest after it.
   function curReach(){
     if (NATIVE) return natReach;
-    return stage === 'rest' ? (reachEnd - partStart) / 1000 : partElapsed();
+    return stage === 'rest' ? (maxAt - partStart) / 1000 : partElapsed();
   }
   function curRest(){
     if (NATIVE) return natRest;
@@ -5409,13 +5409,13 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     else if (stage === 'cooldown') pushStage({ kind:'cooldown', dur });
     else pushStage({
       kind:'part', dur, inRange: partIn, target: settings.max,
-      toMax: stage === 'rest' && maxHit ? (reachEnd - partStart) / 1000 : null,
+      toMax: stage === 'rest' && maxHit ? (maxAt - partStart) / 1000 : null,
       recovery: stage === 'rest' && next ? (now - maxAt) / 1000 : null
     });
-    stage = next; partStart = now; maxAt = 0; reachEnd = 0; partIn = 0; maxHit = false;
+    stage = next; partStart = now; maxAt = 0; partIn = 0; maxHit = false;
   }
-  function reachedMax(now, at){
-    stage = 'rest'; maxAt = now; reachEnd = at; maxHit = true;
+  function reachedMax(now){
+    stage = 'rest'; maxAt = now; maxHit = true;
     announce('Part ' + (numbered().length + 1) + ': ' + settings.max + ' reached in ' +
       spoken(curReach()) + '. Rest down to ' + settings.min + '.');
     if (settings.vib) vibrate([90, 70, 90]);
@@ -5429,9 +5429,8 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // A limit counts as crossed only once the rate has stayed past it for the alert delay
   // (Maxime, 2026-11-30) — the same rule as HrService. The switch happens at the end of the
   // delay, when the ring sounds: the running goes on until then (Maxime, 2026-12-01).
-  // The times are dated from the first instant past the limit (Maxime, 2026-12-18), as in
-  // HrService: a part starts at the touch of the low, the climb ends at the touch of the
-  // high, the rest starts at the ring and ends at the touch of the low.
+  // As in HrService (Maxime, 2026-12-18): part 1 is dated from the start of the warm-up's
+  // hold at the low, and the end of a rest takes no hold — the first sample at the low.
   let heldSince = 0;
   function held(past, now){
     if (!past){ heldSince = 0; return false; }
@@ -5447,12 +5446,14 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     } else if (stage === 'reach'){
       const up = hr >= settings.max, down = cool && hr < settings.min;
       if (held(up || down, now)){
-        const at = heldSince; heldSince = 0;
-        if (up) reachedMax(now, at); else closeStage(at, 'cooldown');
+        heldSince = 0;
+        if (up) reachedMax(now); else closeStage(now, 'cooldown');
       }
-    } else if (stage === 'rest' && held(hr <= settings.min, now)){
-      const at = heldSince; heldSince = 0;
-      closeStage(at, cool ? 'cooldown' : 'reach');
+    } else if (stage === 'rest' && hr <= settings.min){
+      heldSince = 0;
+      closeStage(now, cool ? 'cooldown' : 'reach');
+      if (settings.vib) vibrate([90, 70, 90]);
+      ringFor(10000);                         // the low rings like the high, as natively
       const last = parts[parts.length - 1];
       if (last && last.kind === 'part' && last.recovery != null)
         announce('Part ' + numbered().length + ' done. Rest ' + spoken(last.recovery) + '.');
@@ -5464,7 +5465,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     cool = on;
     if (cool){ outSince = null; outDir = null; alerting = false; if (navigator.vibrate) navigator.vibrate(0); }
     // Mid-climb: the climb stops here and the part's rest starts now.
-    if (cool && stage === 'reach'){ stage = 'rest'; maxAt = reachEnd = Date.now(); maxHit = false; }
+    if (cool && stage === 'reach'){ stage = 'rest'; maxAt = Date.now(); maxHit = false; }
     heldSince = 0;
     // The tap closes nothing by itself: the rest goes on until a sample at the range low.
     render();
@@ -5604,7 +5605,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     // the heart rate has reached the min once (reachedMin).
     phase = 'active'; startedAt = Date.now(); endedAt = 0;
     tIn = 0; tBand = Array(NB).fill(0); peak = 0;
-    parts = []; partStart = Date.now(); maxAt = 0; reachEnd = 0; partIn = 0; cool = false; maxHit = false;
+    parts = []; partStart = Date.now(); maxAt = 0; partIn = 0; cool = false; maxHit = false;
     heldSince = 0;
     const fresh = isConnected() && hr > 0;
     reachedMin = fresh && hr >= settings.min;
