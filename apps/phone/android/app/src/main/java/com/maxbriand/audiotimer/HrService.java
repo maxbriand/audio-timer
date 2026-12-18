@@ -664,6 +664,9 @@ public class HrService extends Service {
     // delay, not at `heldSince`: that is when the ring (or the below-range alarm) sounds, and
     // the running goes on until then — so the time and the GPS up to it belong to the stage
     // before (Maxime, 2026-12-01).
+    // The low takes no hold at all (Maxime, 2026-12-18): the first sample at the range low
+    // ends the warm-up (part 1 starts there), and ends a rest — it rings, closes the part
+    // and opens the next climb. The climb's end keeps the hold: toMax runs to the ring.
     private long heldSince = 0;
 
     private boolean held(boolean past, long now) {
@@ -675,7 +678,7 @@ public class HrService extends Service {
     /** The stage machine, one step at a time. */
     private void stepStages(long now) {
         if (stage == ST_WARMUP) {
-            if (held(hr >= min, now)) { heldSince = 0; closeStage(now, ST_REACH); }
+            if (hr >= min) { heldSince = 0; closeStage(now, ST_REACH); }
         } else if (stage == ST_REACH) {
             boolean up = hr >= max, down = cool && hr < min;
             if (held(up || down, now)) {
@@ -686,7 +689,7 @@ public class HrService extends Service {
         } else if (stage == ST_REST) {
             // The rest is over at the range low: the same 10 s ring as the high (Maxime,
             // 2026-12-18 — the low was silent, so the end of a rest went unnoticed).
-            if (held(hr <= min, now)) {
+            if (hr <= min) {
                 heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH);
                 alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS);
             }
