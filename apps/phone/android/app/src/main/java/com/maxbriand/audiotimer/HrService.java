@@ -208,6 +208,9 @@ public class HrService extends Service {
        its time, bands and peak only — it never alerts. */
     private int stage = ST_WARMUP;
     private long partStart, maxAt, partIn;
+    // When the climb touched the high, at the start of the hold that confirmed it: toMax ends
+    // there, the rest begins at the ring (`maxAt`), and the hold in between is in neither.
+    private long reachEnd;
     private boolean cool, maxHit, walk;
     // Alerts stay silent until the heart rate has reached the min once —
     // starting a session at rest must not trip the below-range alarm.
@@ -335,7 +338,7 @@ public class HrService extends Service {
                 if (cool) {
                     if ("low".equals(outDir)) { outSince = 0; outDir = null; alerting = false; alerts.cancel(); }
                     // Mid-climb: the climb stops here and the part's rest starts now.
-                    if (stage == ST_REACH) { stage = ST_REST; maxAt = SystemClock.elapsedRealtime(); maxHit = false; }
+                    if (stage == ST_REACH) { stage = ST_REST; maxAt = reachEnd = SystemClock.elapsedRealtime(); maxHit = false; }
                     heldSince = 0;
                     // The tap closes nothing by itself (Maxime, 2026-10-04): the rest goes on,
                     // and the cool down opens on a later sample at the range low.
@@ -537,7 +540,7 @@ public class HrService extends Service {
         peak = 0;
         while (parts.length() > 0) parts.remove(0);
         partStart = startedAt;
-        maxAt = 0;
+        maxAt = 0; reachEnd = 0;
         partIn = 0;
         cool = false;
         maxHit = false;
@@ -644,7 +647,7 @@ public class HrService extends Service {
                 e.put("kind", "part");
                 e.put("inRange", partIn / 1000.0);
                 e.put("target", max);
-                e.put("toMax", stage == ST_REST && maxHit ? (Object) ((maxAt - partStart) / 1000.0) : JSONObject.NULL);
+                e.put("toMax", stage == ST_REST && maxHit ? (Object) ((reachEnd - partStart) / 1000.0) : JSONObject.NULL);
                 e.put("recovery", stage == ST_REST && next != ST_NONE
                     ? (Object) ((now - maxAt) / 1000.0) : JSONObject.NULL);
                 pushStage(e, durMs);
@@ -652,7 +655,7 @@ public class HrService extends Service {
         } catch (Exception ex) { /* a malformed part must never kill the session */ }
         stage = next;
         partStart = now;
-        maxAt = 0;
+        maxAt = 0; reachEnd = 0;
         partIn = 0;
         maxHit = false;
     }
@@ -664,6 +667,12 @@ public class HrService extends Service {
     // delay, not at `heldSince`: that is when the ring (or the below-range alarm) sounds, and
     // the running goes on until then — so the time and the GPS up to it belong to the stage
     // before (Maxime, 2026-12-01).
+    // The times are dated from the first instant past the limit, not from the end of the hold
+    // (Maxime, 2026-12-18): a part (m1 first) starts the moment the rate touches the range
+    // low, the climb ends the moment it touches the high, and the rest ends the moment it is
+    // back at the low — the next climb starts there. The rest itself starts at the ring, so
+    // the hold at the high counts in neither. The hold still decides whether a limit was
+    // crossed, and the ring still sounds at its end.
     private long heldSince = 0;
 
     private boolean held(boolean past, long now) {
@@ -675,19 +684,19 @@ public class HrService extends Service {
     /** The stage machine, one step at a time. */
     private void stepStages(long now) {
         if (stage == ST_WARMUP) {
-            if (held(hr >= min, now)) { heldSince = 0; closeStage(now, ST_REACH); }
+            if (held(hr >= min, now)) { long at = heldSince; heldSince = 0; closeStage(at, ST_REACH); }
         } else if (stage == ST_REACH) {
             boolean up = hr >= max, down = cool && hr < min;
             if (held(up || down, now)) {
-                heldSince = 0;
-                if (up) { stage = ST_REST; maxAt = now; maxHit = true; alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS); }
-                else closeStage(now, ST_COOLDOWN);
+                long at = heldSince; heldSince = 0;
+                if (up) { stage = ST_REST; reachEnd = at; maxAt = now; maxHit = true; alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS); }
+                else closeStage(at, ST_COOLDOWN);
             }
         } else if (stage == ST_REST) {
             // The rest is over at the range low: the same 10 s ring as the high (Maxime,
             // 2026-12-18 — the low was silent, so the end of a rest went unnoticed).
             if (held(hr <= min, now)) {
-                heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH);
+                long at = heldSince; heldSince = 0; closeStage(at, cool ? ST_COOLDOWN : ST_REACH);
                 alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS);
             }
         }
@@ -945,7 +954,7 @@ public class HrService extends Service {
             s.put("partElapsed", live ? (now - partStart) / 1000.0 : 0);
             // The two halves of the part in progress: the climb (frozen once the high is
             // reached) and the rest after it.
-            s.put("reach", !live ? 0 : stage == ST_REST ? (maxAt - partStart) / 1000.0 : (now - partStart) / 1000.0);
+            s.put("reach", !live ? 0 : stage == ST_REST ? (reachEnd - partStart) / 1000.0 : (now - partStart) / 1000.0);
             s.put("rest", live && stage == ST_REST ? (now - maxAt) / 1000.0 : 0);
             s.put("stage", stage >= 0 ? STAGE_NAMES[stage] : "warmup");
             s.put("cool", cool);
