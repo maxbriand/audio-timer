@@ -57,6 +57,9 @@ public class ArmedAlarmsPlugin extends Plugin {
     if (WalkAlarm.at(c) > 0)
       alarms.put(alarm(c, "walk", "🌅 Morning walk", WalkAlarm.at(c),
         WalkAlarm.intentAlive(c), WalkAlarmReceiver.CHANNEL, false, now));
+    if (AnxietyCheck.nextAt(c) > 0)
+      alarms.put(alarm(c, "anxiety", "🫧 Anxiety check", AnxietyCheck.nextAt(c),
+        AnxietyCheck.intentAlive(c), AnxietyCheckReceiver.CHANNEL, true, now));
     // Set up but with no ring time yet — a check waiting for its wake-up, mostly.
     JSArray waiting = new JSArray();
     JSONArray checks = FatigueChecks.checks(c);

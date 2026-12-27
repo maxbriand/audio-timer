@@ -47,6 +47,10 @@ public class BootReceiver extends BroadcastReceiver {
     // Fatigue tracking: after the wake-up alarm, whose armed hour gives the bedtime.
     FatigueChecks.onBoot(c);
 
+    // The daily anxiety check: missed by less than half an hour, it rings now; by more, the
+    // day's row says it never rang.
+    AnxietyCheck.onBoot(c);
+
     // Screen time: a midnight missed while the phone was off is sent now, and the next armed.
     // (Its total reaches the log as soon as the log page is opened.)
     PhoneTime.armMidnight(c);

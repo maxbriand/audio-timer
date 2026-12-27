@@ -60,6 +60,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(WakeAlarmPlugin.class);
     registerPlugin(PhoneUsagePlugin.class);
     registerPlugin(FatigueChecksPlugin.class);
+    registerPlugin(AnxietyCheckPlugin.class);
     registerPlugin(VaultPlugin.class);
     registerPlugin(ArmedAlarmsPlugin.class);
     super.onCreate(savedInstanceState);
