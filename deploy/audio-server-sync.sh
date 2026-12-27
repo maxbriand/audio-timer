@@ -117,6 +117,11 @@ python3 "$REPO_DIR/scripts/sleep-diary.py" "$DEST_DIR" "$DIARY_DIR" >/dev/null 2
 # itself — a human's row always wins — which makes it safe to run on every sync.
 python3 "$REPO_DIR/scripts/exercise-log-fill.py" "$DIARY_DIR/exercise-log.csv" >/dev/null 2>&1 || log "exercise-log fill failed (the log keeps its rows)"
 
+# The anxiety log, same contract: the receiver already fills it as each daily check arrives;
+# this run is the safety net. It adds the days the file lacks, rewrites only its own rows,
+# and never touches the header or a hand-written line.
+python3 "$REPO_DIR/scripts/anxiety-log-fill.py" "$DIARY_DIR/anxiety-checks" "$DIARY_DIR/anxiety-log.csv" --write >/dev/null 2>&1 || log "anxiety-log fill failed (the log keeps its rows)"
+
 # Stamped only after a run that worked — a failed one leaves the run owed, so the next
 # trigger (a login, or tomorrow's 16:00) retries instead of skipping.
 touch "$STAMP"

@@ -61,6 +61,22 @@
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleInstance" />
 
+        <!-- The daily anxiety check (⚙ → Day): one ring a day at a set hour. The receiver
+             fires the ring; AnxietyCheckActivity is the check — the day's question, what it
+             was linked to (calendar, calls), the GAD-7 on Sundays. BootReceiver re-arms it. -->
+        <receiver
+            android:name=".AnxietyCheckReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".AnxietyCheckActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:launchMode="singleInstance" />
+
         <!-- Zone alarm (the embedded cardio app): its session engine — H10 subscription,
              zone detection, alerts, timers — runs in this foreground service so nothing
              stops when the page is throttled or the screen goes off. -->
@@ -149,6 +165,12 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The anxiety check's "what was it linked to?" lists the day's and tomorrow's calendar
+         events and the day's answered calls, read on the phone when the question is asked.
+         What is ticked goes into the check's row, and the row only to the receiver set in ⚙. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
     <!-- The 📱 page reads Android's own usage log (screen on/off, unlocks, which app was in
          front and when). Declaring it only puts the app in Settings → Usage access; the

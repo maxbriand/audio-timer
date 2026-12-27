@@ -98,6 +98,27 @@ FATIGUE_FIELDS = (
 )
 
 
+# POST /anxiety files the daily anxiety check (2026-12-27), body key "checks" like /fatigue,
+# in a folder of its own beside fatigue-checks/. One row per day — the id is "anxiety-" +
+# localDay, the day the check belongs to (the date 12 h before its ring: the midnight ring
+# that closes the 27th is the 27th's). `status` says what became of the ring, so a ring
+# nobody answered is not a blank: "answered" (then `level` 0–3 — tense or worried: not at
+# all / a little / quite a bit / a lot — and, above 0, `links`: what it was tied to, each
+# {kind: event|call|other, title, at, when: past|upcoming}), "skipped" (opened, Skip
+# tapped), "unanswered" (rang, nothing tapped — staged by the phone the moment it rings and
+# replaced by the answer if one comes) or "missed" (its hour passed without a ring: phone
+# off, or the alarm swallowed). `gad7` rides the check it was asked with: {status, answers
+# (seven 0–3), total 0–21}. Event titles and callers' names are in `links`: this folder is
+# as private as the rest. Rows with `test` true belong in no column.
+_anxiety_env = os.environ.get("AUDIO_TIMER_ANXIETY_DIR")
+ANXIETY_ROOT = Path(_anxiety_env).expanduser() if _anxiety_env else ROOT.parent / "anxiety-checks"
+ANXIETY_FIELDS = (
+    "id", "started", "ended", "localDay", "dueAt", "status", "level", "levelLabel",
+    "links", "linksStatus", "gad7", "test",
+)
+ANXIETY_NO_ANSWER = ("unanswered", "missed")
+
+
 # POST /night files the tracked nights — heart rate, HRV and sleeping position, one epoch a
 # minute from the switch to night mode to the wake-up — in a folder of their own, under the
 # body key "nights" (same reasons as /fatigue). `localDay` is the evening the night began.
@@ -133,6 +154,21 @@ def refresh_diary() -> None:
                        capture_output=True, timeout=120, check=True)
     except (OSError, subprocess.SubprocessError) as e:
         print(f"! daily.csv not refreshed: {e}", file=sys.stderr, flush=True)
+
+
+# The anxiety checks also feed the Body asset's own anxiety log, a hand-and-app file the fill
+# tool only ever adds to (a row written by hand always wins). Same reasoning as the diary:
+# the day's line should be there when the check is answered, not at the next 16:00 sync.
+ANXIETY_LOG_FILL = Path(__file__).resolve().parents[2] / "scripts" / "anxiety-log-fill.py"
+
+
+def refresh_anxiety_log() -> None:
+    try:
+        subprocess.run([sys.executable, str(ANXIETY_LOG_FILL), str(ANXIETY_ROOT),
+                        str(ROOT.parent / "anxiety-log.csv"), "--write"],
+                       capture_output=True, timeout=60, check=True)
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"! anxiety-log.csv not filled: {e}", file=sys.stderr, flush=True)
 
 # POST /phone files the phone's screen sessions (body key "screens") in one CSV, one row per
 # session: when the screen came on, when it went off, how long, to the second, and whether it
@@ -282,6 +318,26 @@ def store(device: str, sessions: list, root: Path = None, fields: tuple = None,
     return accepted
 
 
+def store_anxiety(device: str, checks: list) -> list:
+    """Upsert the day's check — except that "rang, no answer" never replaces an answer.
+
+    The phone sends the unanswered row first and the answer over it, same id; a retry or a
+    late "missed" arriving after the answer is acknowledged (so the phone drops it) and not
+    written."""
+    keep, settled = [], []
+    for s in checks:
+        if not isinstance(s, dict) or not isinstance(s.get("id"), str) or not s.get("id"):
+            continue
+        if s.get("status") in ANXIETY_NO_ANSWER:
+            prev = next((r for r in load(ANXIETY_ROOT / f"{day_key(s)}.json").get("sessions", [])
+                         if isinstance(r, dict) and r.get("id") == s["id"]), None)
+            if prev and prev.get("status") not in ANXIETY_NO_ANSWER:
+                settled.append(s["id"])
+                continue
+        keep.append(s)
+    return store(device, keep, ANXIETY_ROOT, ANXIETY_FIELDS, "anxiety-checks") + settled
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "audio-timer-receiver"
 
@@ -334,8 +390,8 @@ class Handler(BaseHTTPRequestHandler):
 
         route = self.path.rstrip("/")
         fatigue, night, phone = route == "/fatigue", route == "/night", route == "/phone"
-        events = route == "/events"
-        key = ("checks" if fatigue else "nights" if night else "screens" if phone
+        events, anxiety = route == "/events", route == "/anxiety"
+        key = ("checks" if fatigue or anxiety else "nights" if night else "screens" if phone
                else "events" if events else "sessions")
         sessions = body.get(key)
         if not isinstance(sessions, list):
@@ -348,6 +404,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             accepted = (store_phone(sessions) if phone
                         else store(device, sessions, FATIGUE_ROOT, FATIGUE_FIELDS, "fatigue-checks") if fatigue
+                        else store_anxiety(device, sessions) if anxiety
                         else store(device, sessions, NIGHT_ROOT, NIGHT_FIELDS, "night-tracking") if night
                         else store(device, sessions, EVENTS_ROOT, EVENTS_FIELDS, "day-events") if events
                         else store(device, sessions, CARDIO_ROOT, CARDIO_FIELDS, "zone-alarm") if cardio
@@ -358,10 +415,12 @@ class Handler(BaseHTTPRequestHandler):
 
         print(f"{datetime.now(timezone.utc):%Y-%m-%dT%H:%M:%SZ} "
               f"{len(accepted)}/{len(sessions)} stored"
-              f"{' (fatigue)' if fatigue else ' (night)' if night else ' (phone)' if phone else ' (events)' if events else ' (cardio)' if cardio else ''}", flush=True)
+              f"{' (fatigue)' if fatigue else ' (anxiety)' if anxiety else ' (night)' if night else ' (phone)' if phone else ' (events)' if events else ' (cardio)' if cardio else ''}", flush=True)
         self.reply(200, {"accepted": accepted})
-        if fatigue and accepted:
+        if (fatigue or anxiety) and accepted:
             refresh_diary()
+        if anxiety and accepted:
+            refresh_anxiety_log()
 
     def log_message(self, *args) -> None:
         pass                                    # the line above is the only log worth having

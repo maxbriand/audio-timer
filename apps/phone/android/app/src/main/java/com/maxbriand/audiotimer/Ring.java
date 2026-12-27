@@ -10,7 +10,7 @@ import android.os.Build;
 
 /*
  * Every ring of the app goes through here — the wake-up alarm, the melatonin and walk
- * reminders, the fatigue checks — so the rules below are kept in one place instead of
+ * reminders, the fatigue checks, the anxiety check — so the rules below are kept in one place instead of
  * being copied into each receiver (which is how all five once carried the same bug).
  *
  * The rules, each paid for on Maxime's phone (Redmi Note 10S, MIUI 14):
@@ -34,6 +34,7 @@ final class Ring {
   static final int ID_WALK = 47;
   static final int ID_WAKE = 48;
   static final int ID_MELATONIN = 49;
+  static final int ID_ANXIETY_CHECK = 50;
 
   private Ring(){}
 

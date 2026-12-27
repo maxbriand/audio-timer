@@ -143,7 +143,7 @@
   .syncin::placeholder{color:var(--muted)}
   #nextwake{display:none;font-size:13px;color:var(--muted);padding:2px 2px 10px;line-height:1.5;font-variant-numeric:tabular-nums}
   #nextwake b{color:var(--accent);font-weight:600}
-  #upstatus,#wakestatus,#melastatus{font-size:12.5px;color:var(--muted);min-height:16px;margin-top:2px}
+  #upstatus,#wakestatus,#melastatus,#anxstatus{font-size:12.5px;color:var(--muted);min-height:16px;margin-top:2px}
   #upstatus.bad{color:var(--danger)}
   .chips.sm{grid-template-columns:repeat(4,1fr);gap:6px}
   .chips.two{grid-template-columns:repeat(2,1fr);gap:6px}
@@ -1480,6 +1480,13 @@
              placeholder="05:00" autocomplete="off" spellcheck="false">
       <div id="melastatus"></div>
     </div>
+    <div class="setrow"><label>Anxiety check — rings once a day and asks one question about the whole day: tense or worried — not at all, a little, quite a bit, a lot. Anything but "not at all" then asks what it was linked to, from the day's and tomorrow's calendar events and the day's calls. On Sundays it goes on to the GAD-7 (needs the APK)</label><div class="chips sm" id="ch-anxietyCheck"></div></div>
+    <div class="setrow" id="anxrow">
+      <label>Anxiety check time — when it rings. 00:00 closes the day that just ended; a ring before noon belongs to the day before.</label>
+      <input class="syncin" type="time" id="anxtime">
+      <button class="addevent" id="anxtest">Test — rings in 5 seconds</button>
+      <div id="anxstatus"></div>
+    </div>
     <div class="setsplit">
       <div class="setrow">
         <label>Fatigue tracking — checks that ring during the day, each a delay after the last
@@ -2023,7 +2030,9 @@ let current = null, objUrl = null, seeking = false, lastSave = 0, loading = fals
 /* ---------- settings ---------- */
 const DEFAULTS = {rewind: 10, fadeIn: 15, autoArm: true, speed: 1, shakeSkip: false, morningWalk: false, walkReminder: false,
   // The reminder existed before its toggle did, always on at 5 h: the defaults keep it so.
-  melatonin: true, melatoninLead: 300};
+  melatonin: true, melatoninLead: 300,
+  // The daily anxiety check (2026-12-27): off until switched on, midnight by default.
+  anxietyCheck: false, anxietyTime: '00:00'};
 let settings = Object.assign({}, DEFAULTS);
 const TARGET_VOL = 1;
 
@@ -3603,7 +3612,8 @@ const SETTING_CHOICES = {
   shakeSkip: {values: [false, true],      labels: ['off', 'on']},
   morningWalk: {values: [false, true],    labels: ['off', 'on']},
   walkReminder: {values: [false, true],   labels: ['off', 'on']},
-  melatonin: {values: [false, true],      labels: ['off', 'on']}
+  melatonin: {values: [false, true],      labels: ['off', 'on']},
+  anxietyCheck: {values: [false, true],   labels: ['off', 'on']}
 };
 function buildSettings(){
   for (const key of Object.keys(SETTING_CHOICES)){
@@ -3619,6 +3629,7 @@ function buildSettings(){
       if (view === 'sun') paintEvents();
       // Melatonin off withdraws its reminder, on arms it: the native side is told now.
       if (key === 'melatonin'){ await pushSchedule(); paintSchedule(); paintModenav(); }
+      if (key === 'anxietyCheck'){ await pushAnxiety(); if (v && nativeAnxiety){ try { await nativeAnxiety.askAccess(); } catch(_){} } }
     };
     // An off/on setting is one switch at the end of its row, not two chips under it.
     if (values.length === 2 && values[0] === false && values[1] === true){
@@ -3670,7 +3681,7 @@ function showSetCat(cat){
 for (const b of $('#setcats').querySelectorAll('button')) b.onclick = () => showSetCat(b.dataset.cat);
 for (const b of document.querySelectorAll('.setpages button')) b.onclick = () => document.getElementById(b.dataset.go).click();
 $('#setnav').onclick = () => {
-  buildSettings(); paintUpload(); paintSchedule(); paintShakeHealth();
+  buildSettings(); paintUpload(); paintSchedule(); paintShakeHealth(); pushAnxiety();
   showSetCat('night');
   $('#setsheet').classList.add('on');
 };
@@ -3753,6 +3764,46 @@ async function pushMelatonin(){
     }
   } catch(_){}
 }
+
+/* ---------- anxiety check (⚙ → Day) ----------
+   One ring a day at a set hour; the clock, the ring, the screens and the upload are native
+   (AnxietyCheck), so this side only pushes the switch and the hour — on every launch and on
+   every change — and shows what got armed. */
+const nativeAnxiety = (() => {
+  const C = window.Capacitor;
+  return (C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.AnxietyCheck) || null;
+})();
+let anxStatus = null;
+const anxTime = () => /^\d{2}:\d{2}$/.test(settings.anxietyTime || '') ? settings.anxietyTime : '00:00';
+async function pushAnxiety(){
+  if (nativeAnxiety){
+    try { anxStatus = await nativeAnxiety.configure({on: settings.anxietyCheck === true, time: anxTime()}); } catch(_){}
+  }
+  paintAnxiety();
+}
+function paintAnxiety(){
+  $('#anxrow').style.display = settings.anxietyCheck ? '' : 'none';
+  if (document.activeElement !== $('#anxtime')) $('#anxtime').value = anxTime();
+  const at = anxStatus ? Number(anxStatus.nextAt || 0) : 0;
+  const missing = anxStatus ? [!anxStatus.calendar && 'calendar', !anxStatus.callLog && 'call log'].filter(Boolean) : [];
+  $('#anxstatus').textContent = !nativeAnxiety ? 'Needs the APK to ring — in a browser the setting is only kept.'
+    : (at ? 'Rings ' + whenLabel(at) : 'Not armed') +
+      (missing.length ? ' · no access to the ' + missing.join(' or the ') + ' yet — it is asked on the check\'s second screen' : '');
+}
+$('#anxtime').onchange = async () => {
+  if (!/^\d{2}:\d{2}$/.test($('#anxtime').value)) return;
+  settings.anxietyTime = $('#anxtime').value;
+  await saveSettings();
+  await pushAnxiety();
+  toast('Anxiety check — rings at ' + anxTime());
+};
+$('#anxtest').onclick = async () => {
+  if (!nativeAnxiety) return toast('Needs the APK — the check is a screen of the installed app');
+  try {
+    await nativeAnxiety.test();
+    toast('Rings in 5 seconds — lock the phone to test it like a real check');
+  } catch(err){ toast('Could not start the test: ' + (err && err.message || 'error')); }
+};
 
 /* ---------- fatigue tracking (⚙ → Day) ----------
    Any number of checks a day. Each hangs on one of the day's two fixed points — a delay
@@ -6777,6 +6828,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   await loadFatigueChecks();          // before the schedule: pushing it pushes these too
   await loadSchedule();
   paintSchedule();
+  await pushAnxiety();                // the daily anxiety check: switch and hour, re-armed on every launch
   await checkPendingWake();
   await collectFatigueResults();
   pushFatigueLog();

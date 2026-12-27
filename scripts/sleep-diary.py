@@ -424,6 +424,57 @@ def load_fatigue_checks():
     return columns, values, {d: "; ".join(v) for d, v in manual.items()}
 
 
+# The daily anxiety check (POST /anxiety), one row per day in anxiety-checks/ beside the
+# fatigue checks (2026-12-27). Four columns, on the row of the day the check belongs to:
+#   anxiety_0to3   the answer — tense or worried: 0 not at all, 1 a little, 2 quite a bit,
+#                  3 a lot. Blank unless answered.
+#   anxiety_check  what became of the ring: answered, skipped (opened, Skip tapped),
+#                  unanswered (rang, nothing tapped) or missed (its hour passed without a
+#                  ring). Blank = no check that day — so "rang and was ignored" is never
+#                  mistaken for "did not ring", nor either for "not at all".
+#   anxiety_links  what the tension was tied to, as ticked: "event: Dentist (upcoming);
+#                  call: Bruno (past); other: rent (past)".
+#   gad7           the GAD-7 total (0–21) on the day it was answered with the check.
+# Test-button rows belong in no column.
+_anxiety_env = os.environ.get("AUDIO_TIMER_ANXIETY_DIR")
+ANXIETY_DIR = (Path(_anxiety_env).expanduser() if _anxiety_env
+               else SRC.parent / "anxiety-checks")
+ANXIETY_COLUMNS = ("anxiety_0to3", "anxiety_check", "anxiety_links", "gad7")
+
+
+def anxiety_links(r):
+    out = []
+    for l in r.get("links") or []:
+        if isinstance(l, dict) and l.get("title"):
+            out.append(f"{l.get('kind') or 'other'}: {l['title']}" + (f" ({l['when']})" if l.get("when") else ""))
+    return "; ".join(out)
+
+
+def load_anxiety_checks():
+    """{day: {column: value}} for every day with a real (non-test) anxiety check row."""
+    days = {}
+    for f in sorted(ANXIETY_DIR.glob("*.json")):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.json", f.name):
+            continue
+        try:
+            rows = json.loads(f.read_text()).get("sessions", [])
+        except (OSError, ValueError, AttributeError):
+            continue
+        for r in rows:
+            day = isinstance(r, dict) and r.get("localDay")
+            if not day or r.get("test") or not r.get("status"):
+                continue
+            cell = {"anxiety_check": r["status"]}
+            if r["status"] == "answered" and isinstance(r.get("level"), int):
+                cell["anxiety_0to3"] = r["level"]
+                cell["anxiety_links"] = anxiety_links(r)
+            g = r.get("gad7")
+            if isinstance(g, dict) and g.get("status") == "done" and isinstance(g.get("total"), int):
+                cell["gad7"] = g["total"]
+            days[day] = cell
+    return days
+
+
 PHONE_LAUNCH_MIN = 5   # phone use this close to bedtime is starting the night's audio
 
 
@@ -718,9 +769,10 @@ def main():
     pending = pending_day_rows(nights, doses, lights)
     fatigue_cols, fatigue_vals, manual_tests = load_fatigue_checks()
     # A day with a check but nothing else yet still gets its row, so no result is dropped.
+    anxiety = load_anxiety_checks()
     have = {n["date"] for n in nights + pending}
     pending += [day_row(d) for d in sorted(({d for col in fatigue_vals.values() for d in col}
-                                            | set(manual_tests)) - have)]
+                                            | set(manual_tests) | set(anxiety)) - have)]
     # A morning light the app never logged, given by hand: "light": "HH:MM" under the day's
     # key sets that day's morning_light, and makes the day's row if it has none yet.
     by_date = {n["date"]: n for n in nights + pending}
@@ -772,7 +824,8 @@ def main():
     with OUT_CSV.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["night", "morning_light", "melatonin", "computer",
-                    "work", "personal", "computer_off", "phone", "phone_off", *fatigue_cols, "manual_test", "bedtime", "sol",
+                    "work", "personal", "computer_off", "phone", "phone_off", *fatigue_cols, "manual_test",
+                    *ANXIETY_COLUMNS, "bedtime", "sol",
                     "awakenings", "waso", "final_wake", "rise", "tib", "tst",
                     "se_pct", "fatigue_1to10", "fatigue_0to5", "avg4w_tst", "avg4w_se_pct", "note"])
         for n in nights:
@@ -785,6 +838,7 @@ def main():
                 iso(n["phone_off"]),
                 *[fatigue_cell(fatigue_vals[c].get(n["date"])) for c in fatigue_cols],
                 manual_tests.get(n["date"], ""),
+                *[anxiety.get(n["date"], {}).get(c, "") for c in ANXIETY_COLUMNS],
                 iso(n["bedtime"]),
                 hm(n["sol"]), num(n["awakenings"]), hm(n["waso"]), iso(n["final_wake"]),
                 iso(n["rise"]), hm(n["tib"]), hm(n["tst"]), num(n["se"]), num(n["fatigue"]), num(n["fatigue05"]),
