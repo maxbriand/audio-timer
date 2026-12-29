@@ -277,8 +277,8 @@
      Habits and Strength — under the full pages (⚙, the log), which open over it. */
   body.daytabs #zoneapp{top:var(--hdr-h, 64px);bottom:calc(75px + var(--safe-b));z-index:5}   /* the day bar: 62 + 12 padding + border */
   body.daytabs .zone .app{padding-top:14px;padding-bottom:10px}
-  /* The first screen is the choice alone: Brisk walk or Run (Maxime, 2026-10-04). Tapping
-     one shows the strap connecting (.connecting), and the session opens once the heart rate
+  /* The first screen is one button alone: Cardio (Maxime, 2026-12-29; two before, Brisk
+     walk and Run). Tapping it shows the strap connecting (.connecting), and the session opens once the heart rate
      comes in. */
   .zone.choose .hero,.zone.choose .card > :not(#startChoice){display:none}
   body.daytabs .zone.choose .strip{display:none}   /* opened from 🏃 at night, it keeps its ✕ */
@@ -502,8 +502,18 @@
   .zone #rpeFoot{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
   .zone #avgGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
   .zone #avgGrid div{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(0,0,0,.3)}
+  .zone #avgGrid .wide{grid-column:1 / -1}
+  .zone #avgGrid #avgKmhVs::first-line{color:inherit;font-weight:inherit}
   .zone #avgGrid em{display:block;font-style:normal;font-size:13px;color:var(--dim)}
   .zone #avgGrid b{display:block;margin-top:6px;font:700 26px/1.1 var(--mono)}
+  .zone #avgGrid span{display:block;white-space:pre-line;margin-top:8px;font-size:13px;line-height:1.45;color:var(--dim)}
+  .zone #avgGrid span:empty{display:none}
+  .zone #avgTop{margin-top:10px;font:700 30px/1.1 var(--sans)}
+  .zone #avgTop:empty{display:none}
+  .zone #avgGrid span::first-line{color:var(--txt);font-weight:700}
+  .zone #avgLast{margin-top:12px;font-size:14px;line-height:1.5;font-weight:700}
+  .zone #avgLast:empty{display:none}
+  .zone #avgVs{margin-top:8px;font-size:13px;line-height:1.5;color:var(--dim)}
   .zone #avgClose{width:100%;margin-top:14px;padding:15px}
   .zone #partsTitle, .zone #setTitle{font:700 16px/1.2 var(--sans);letter-spacing:.02em}
   .zone #partsHint{margin-top:6px;font:400 11.5px/1.5 var(--mono);color:var(--dim)}
@@ -726,7 +736,7 @@
   #daynav button.on i,#setcats button.on i{background:var(--accent-soft);opacity:1}
   #daynav button{height:62px}
 
-  /* --- day: issues and habits --- */
+  /* --- day: habits --- */
   .evcat{margin:18px 4px 10px;font-size:12.5px;letter-spacing:.1em}
   #habitspage > .evcat:first-of-type{margin-top:6px}
   .eventgrid{gap:10px;margin-bottom:10px}
@@ -745,10 +755,8 @@
   .zone.choose #startChoice{gap:14px}
   .zone.choose .startbtn{display:flex;flex-direction:column;align-items:center;gap:10px;
     padding:30px 16px;border-radius:22px;font-size:21px}
-  .zone #startWalk{background:linear-gradient(150deg,#1f5a3d,#123a29);color:#B9F6CF}
-  .zone #startRun{background:linear-gradient(150deg,#6a4413,#3f2a0d);color:#FFDF8E}
-  .zone.choose #startWalk::before{content:'🚶';font-size:40px;line-height:1}
-  .zone.choose #startRun::before{content:'🏃';font-size:40px;line-height:1}
+  .zone #startCardio{background:linear-gradient(150deg,#6a4413,#3f2a0d);color:#FFDF8E}
+  .zone.choose #startCardio::before{content:'🏃';font-size:40px;line-height:1}
 
   /* --- Heart, Phone, Alarms pages: sans and readable sizes, not 10 px monospace capitals --- */
   .zone .page .inner{padding-left:16px;padding-right:16px}
@@ -771,7 +779,18 @@
   .zone .tabs .tgl{font:600 13px/1 system-ui,-apple-system,Roboto,sans-serif;letter-spacing:0;text-transform:none;padding:10px 0;border-radius:10px}
   .zone #liveNote,.zone #phoneNote{font:400 13px/1.5 system-ui,-apple-system,Roboto,sans-serif}
   .zone .startbtn{border-radius:14px}
-  .zone #liveTest{background:var(--accent);color:#1a1405}
+  .zone #liveTest{background:#1e242c;color:var(--text)}
+  .zone #strapBtn,.zone #strapBt{background:var(--accent);color:#1a1405}
+  #strapCard{text-align:center}
+  #strapCard[hidden],#strapBt[hidden]{display:none}
+  #strapCount{font:700 44px/1.1 var(--mono);font-variant-numeric:tabular-nums}
+  #strapCount:empty{display:none}
+  #strapSay{font:700 24px/1.25 var(--sans);margin:6px 0}
+  #strapCard[data-v="good"] #strapSay{color:#7ee0a1}
+  #strapCard[data-v="unstable"] #strapSay{color:#ffdf8e}
+  #strapCard[data-v="none"] #strapSay{color:#ff9d94}
+  #strapBatt.low{color:#ffdf8e;font-weight:700}
+  #strapFoot{margin-top:10px;opacity:.8}
   /* By id, so the run-tab rule (body.daytabs .zone .card{margin-top:auto}) stops squeezing
      these pages' cards together when they open in day mode. */
   #livewrap .card,#phonewrap .card,#alarmswrap .card{margin-top:12px;padding:16px}
@@ -797,6 +816,11 @@
   .zone #rpeDlg h2,.zone #avgDlg h2,.zone #partsTitle{font:700 20px/1.25 var(--sans)}
   .zone #rpeHint,.zone #avgHint,.zone #partsHint{margin-top:8px;font:400 13.5px/1.5 system-ui,-apple-system,Roboto,sans-serif;color:var(--dim)}
   .zone #rpeGrid{gap:8px;margin-top:16px}
+  .zone #kindPick{display:flex;gap:8px}
+  .zone #kindPick button{flex:1;padding:14px 0;border:1.5px solid var(--line);border-radius:12px;background:rgba(0,0,0,.3);color:var(--dim);font:600 16px/1.2 var(--sans)}
+  .zone #kindPick button[aria-pressed="true"]{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45);color:var(--txt)}
+  .zone #kindPick[hidden]{display:none}
+  .zone #kindWhy{margin:8px 0 20px;font-size:13px;color:var(--dim)}
   .zone #rpeGrid button{padding:14px 0;border-radius:12px;font-size:16px;border-width:1.5px}
   /* effort 0–10 runs green to red, so the scale reads at a glance */
   .zone #rpeGrid button:nth-child(-n+3){border-color:#2f7a52}
@@ -950,8 +974,6 @@
   .evicon{width:42px;height:42px;flex:none;border-radius:13px;display:flex;align-items:center;justify-content:center;
     font-size:21px;line-height:1;background:var(--accent-soft);position:relative}
   .evicon.letter{font-size:17px;font-weight:750;color:var(--accent)}
-  .eventbtn.issue .evicon{background:var(--danger-soft)}
-  .eventbtn.issue .evicon.letter{color:var(--danger)}
   .evtext{display:flex;flex-direction:column;gap:3px;min-width:0}
   .evname{font-size:15px;font-weight:650;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;
     -webkit-line-clamp:2;overflow:hidden;word-break:break-word}
@@ -961,23 +983,11 @@
   .eventbtn.done .evicon::after{content:'✓';position:absolute;right:-5px;bottom:-5px;width:18px;height:18px;
     border-radius:50%;background:#7ee0a1;color:#0c1a11;font-size:11px;font-weight:900;display:flex;
     align-items:center;justify-content:center;border:2px solid #131a16}
-  .evempty{grid-column:1 / -1;padding:16px;border-radius:16px;border:1.5px dashed #2c333c;color:var(--muted);
-    font-size:13.5px;text-align:center}
-  .evdelete{display:block;margin:12px auto 0;padding:8px 12px;border:0;background:none;color:var(--danger);
-    font:inherit;font-size:13.5px;font-weight:600}
-  .evdelete[hidden]{display:none}
   .eventbtn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 
   /* --- simpler home: one bar, one Add (2026-11-17) --- */
   #habitspage > .evcat:first-of-type{margin-top:8px}
   #habitspage .evcat{margin:22px 4px 10px}
-  #addbox{margin:20px 0 10px}
-  #addbox .addevent{width:100%}
-  #addpick{display:flex;gap:8px}
-  #addpick[hidden],#addany[hidden]{display:none}
-  #addpick button{flex:1;padding:14px;border-radius:var(--r);border:0;background:var(--accent-soft);color:var(--accent);
-    font:inherit;font-weight:700}
-  #addpick #addno{flex:0 0 52px;background:var(--surface-2);color:var(--muted)}
   .setpages{display:flex;gap:8px;margin:4px 0 14px}
   .setpages button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:14px;
     border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:15px;font-weight:650}
@@ -1036,18 +1046,8 @@
 <div id="sunview">
  <div id="habitspage">
   <div id="melamiss"></div>
-  <h3 class="evcat">Habits</h3>
+  <h3 class="evcat" id="habithead">Habits</h3>
   <div class="eventgrid habits" id="habitgrid"></div>
-  <h3 class="evcat">Issues</h3>
-  <div class="eventgrid issues" id="issuegrid"></div>
-  <div id="addbox">
-    <button class="addevent" id="addany">+ Add a habit or issue</button>
-    <div id="addpick" hidden>
-      <button id="addhabit">Habit</button>
-      <button id="addissue">Issue</button>
-      <button id="addno" aria-label="Cancel">✕</button>
-    </div>
-  </div>
   <h3 class="evcat">Tools</h3>
   <div class="eventgrid tools" id="toolgrid">
     <button class="eventbtn tool" data-go="livenav"><span class="evicon">🫀</span><span class="evtext"><span class="evname">Heart</span><span class="evlast">HR / HRV test</span></span></button>
@@ -1093,7 +1093,7 @@
 <div id="fcsheet">
   <div class="sheetbox">
     <h2 id="fctitle">Fatigue check</h2>
-    <p>When it rings, and what it asks. The steps always run in this order: strap test, PVT, fatigue question, eyes.</p>
+    <p>When it rings, and what it asks. The steps always run in this order: dry mouth or throat, strap test, PVT, fatigue question, symptoms.</p>
     <div class="setrow"><label>Counted</label>
       <div class="chips two" id="fcanchor">
         <button class="chip sm" data-anchor="wake">After wake-up</button>
@@ -1107,10 +1107,11 @@
     </div>
     <div class="setrow"><label>Steps</label>
       <div class="chips sm" id="fcsteps">
+        <button class="chip sm" data-step="throat">Mouth / throat</button>
         <button class="chip sm" data-step="strap">Strap test</button>
         <button class="chip sm" data-step="pvt">PVT</button>
         <button class="chip sm" data-step="question">Fatigue</button>
-        <button class="chip sm" data-step="eyes">Eyes</button>
+        <button class="chip sm" data-step="symptoms">Symptoms</button>
       </div>
     </div>
     <div id="fcwhen"></div>
@@ -1172,8 +1173,7 @@
          zone-alarm's script keeps its label and state on it. -->
     <button id="connect" hidden>Connect sensor</button>
     <div id="startChoice">
-      <button id="startWalk" class="startbtn">Brisk walk</button>
-      <button id="startRun" class="startbtn">Run</button>
+      <button id="startCardio" class="startbtn">Cardio</button>
     </div>
     <button id="session" hidden>End session</button>
     <button id="connCancel" class="ghost" hidden>Cancel</button>
@@ -1195,6 +1195,12 @@
 </dialog>
 
 <dialog id="rpeDlg" aria-labelledby="rpeTitle" aria-describedby="rpeHint">
+  <!-- What the session was, from the heart rate alone; a tap puts it right. -->
+  <div id="kindPick" role="group" aria-label="What this session was">
+    <button type="button" data-kind="walk">🚶 Brisk walk</button>
+    <button type="button" data-kind="run">🏃 Run</button>
+  </div>
+  <p id="kindWhy"></p>
   <h2 id="rpeTitle">How hard was that?</h2>
   <p id="rpeHint">Perceived effort for the session as a whole, 0–10 — the reading that stands
     when the heart rate misleads (heat, dehydration, illness). Skipping leaves it blank.</p>
@@ -1210,12 +1216,16 @@
      exercise log's mN (time to reach) and rN (time to rest) columns hold them. -->
 <dialog id="avgDlg" aria-labelledby="avgTitle" aria-describedby="avgHint">
   <h2 id="avgTitle">This run's averages</h2>
+  <p id="avgTop"></p>
   <p id="avgHint">Over the <b id="avgParts">0</b> parts: the climb to the range high, then
     the rest back down.</p>
   <div id="avgGrid">
-    <div><em>time to reach</em><b id="avgReach">—</b></div>
-    <div><em>time to rest</em><b id="avgRest">—</b></div>
+    <div><em>time to reach</em><b id="avgReach">—</b><span id="avgReachVs"></span></div>
+    <div><em>time to rest</em><b id="avgRest">—</b><span id="avgRestVs"></span></div>
+    <div class="wide"><em>running speed</em><b id="avgKmh">—</b><span id="avgKmhVs"></span></div>
   </div>
+  <p id="avgLast"></p>
+  <p id="avgVs"></p>
   <button id="avgClose" class="ghost">Close</button>
 </dialog>
 
@@ -1234,6 +1244,16 @@
       <h2 id="liveTitle">Live data</h2>
     </div>
     <p class="cardsub">Everything the strap sends, as it arrives.</p>
+    <!-- Is the strap picked up well? 30 seconds, one verdict, nothing saved (strapCheck). -->
+    <button id="strapBtn" class="startbtn" style="width:100%;margin-top:10px">Check the strap — 30 s</button>
+    <div class="card" id="strapCard" hidden>
+      <div id="strapCount"></div>
+      <div id="strapSay" role="status"></div>
+      <div id="strapWhy" class="cardsub"></div>
+      <div id="strapBatt" class="cardsub"></div>
+      <button id="strapBt" class="startbtn" style="width:100%;margin-top:12px" hidden>Turn on Bluetooth</button>
+      <div id="strapFoot" class="cardsub">Judges the signal, not how tight the strap is. Nothing is saved.</div>
+    </div>
     <!-- The fatigue check's strap test, run by hand: HR and HRV over 3 still minutes. -->
     <button id="liveTest" class="startbtn" style="width:100%;margin-top:10px">HR / HRV test</button>
     <p id="liveNote"></p>
@@ -1417,7 +1437,6 @@
       <button id="evsave">Log it</button>
       <button id="evclose">Close</button>
     </div>
-    <button id="evdelete" class="evdelete" hidden></button>
   </div>
 </div>
 
@@ -1480,7 +1499,7 @@
              placeholder="05:00" autocomplete="off" spellcheck="false">
       <div id="melastatus"></div>
     </div>
-    <div class="setrow"><label>Anxiety check — rings once a day and asks one question about the whole day: tense or worried — not at all, a little, quite a bit, a lot. Anything but "not at all" then asks what it was linked to, from the day's and tomorrow's calendar events and the day's calls. On Sundays it goes on to the GAD-7 (needs the APK)</label><div class="chips sm" id="ch-anxietyCheck"></div></div>
+    <div class="setrow"><label>Anxiety check — rings once a day and asks one question about the whole day: tense or worried — not at all, a little, quite a bit, a lot. Anything but "not at all" then asks what it was linked to, from the day's and tomorrow's calendar events and the day's calls. It then asks for the symptoms — headache, dry eyes, tired or painful eyes. On Sundays it goes on to the GAD-7 (needs the APK)</label><div class="chips sm" id="ch-anxietyCheck"></div></div>
     <div class="setrow" id="anxrow">
       <label>Anxiety check time — when it rings. 00:00 closes the day that just ended; a ring before noon belongs to the day before.</label>
       <input class="syncin" type="time" id="anxtime">
@@ -1491,8 +1510,9 @@
       <div class="setrow">
         <label>Fatigue tracking — checks that ring during the day, each a delay after the last
                wake-up or before the next sleep time (next alarm − sleep duration). A check runs
-               its steps in order — strap test (5 calm minutes; HR and HRV over the last 3),
-               PVT (on the computer), fatigue (0–5), eyes (0–5) — each with its own Skip, and lands as
+               its steps in order — mouth or throat (how dry on waking, 0–5), strap test (5 calm minutes; HR and HRV over the last 3),
+               PVT (on the computer), fatigue (0–5), symptoms (headache, dry eyes,
+               tired or painful eyes, 0–5 each) — each with its own Skip, and lands as
                one entry in the log (needs the APK)</label>
         <div id="fclist"></div>
         <button class="addevent" id="fcadd">+ Add a fatigue check</button>
@@ -1704,7 +1724,7 @@ const nativeVault = (() => {
 })();
 // The zone alarm's settings, its strap and its runs not yet sent. za-cur is left out: a run
 // the wipe interrupted must not come back as still running.
-const VAULT_LS = ['za-settings', 'za-device', 'za-sessions'];
+const VAULT_LS = ['za-settings', 'za-device', 'za-sessions', 'za-runavgs'];
 // Off until the boot has checked for a copy to restore — a wiped page saving its defaults
 // first would overwrite the very copy it needs.
 let vaultOn = false, vaultTimer = null;
@@ -3049,15 +3069,17 @@ async function logItems(){
       }
     })),
     ...checks.map(k => {
-      const q = (k.steps || {}).question, ey = (k.steps || {}).eyes;
+      const q = (k.steps || {}).question, ey = (k.steps || {}).eyes, sy = (k.steps || {}).symptoms, th = (k.steps || {}).throat;
       return {
-        at: k.at, title: k.anchor === 'manual' ? '🫀 Manual test' : '🩺 Fatigue check' + (k.test ? ' — test' : ''),
+        at: k.at, title: k.anchor === 'manual' ? '🫀 Manual test' : k.anchor === 'day' ? '🩺 Symptoms' : (fcThroatOnly(k) ? '🩺 Dry mouth check' : '🩺 Fatigue check') + (k.test ? ' — test' : ''),
         lines: fatigueCheckLines(k), photos: [],
         edit: {
           start: k.at, end: k.endedAt || null, note: q && q.status === 'done' ? q.note || '' : undefined,
           extra: [
+            th && th.status === 'done' && {key: 'throat', label: 'Dry mouth or throat (0–' + (th.scale || 5) + ')', value: th.score, max: th.scale || 5},
             q && q.status === 'done' && {key: 'score', label: 'Fatigue (0–' + (q.scale || 10) + ')', value: q.score, max: q.scale || 10},
-            ey && ey.status === 'done' && {key: 'eyes', label: 'Eyes (0–' + (ey.scale || 5) + ')', value: ey.score, max: ey.scale || 5}
+            ey && ey.status === 'done' && {key: 'eyes', label: 'Eyes (0–' + (ey.scale || 5) + ')', value: ey.score, max: ey.scale || 5},
+            ...(sy && sy.status === 'done' ? symptomsOf(sy).map(([key, name]) => ({key, label: name + ' (0–' + (sy.scale || 5) + ')', value: sy[key], max: sy.scale || 5})) : [])
           ].filter(Boolean),
           loggedAt: k.loggedAt || k.endedAt || k.at,
           save: v => saveFatigueCheck(k, v), del: ask => deleteFatigueCheck(k, ask),
@@ -3416,13 +3438,20 @@ async function saveDayEntry(l, sessions, v){
 }
 async function saveFatigueCheck(k, v){
   k.loggedAt = v.loggedAt;
+  // A check rung after midnight belongs to the day before: only a moved start moves its day.
+  if (v.start !== k.at) k.localDay = dayKey(k.anchor === 'day' ? v.start - 12 * 3600e3 : v.start);
   k.at = v.start;
   if (v.end) k.endedAt = v.end;
-  k.localDay = dayKey(v.start);
   const q = (k.steps || {}).question;
   if (q && q.status === 'done'){ if (v.extra.score != null) q.score = v.extra.score; q.note = v.note; }
   const ey = (k.steps || {}).eyes;
   if (ey && ey.status === 'done' && v.extra.eyes != null) ey.score = v.extra.eyes;
+  const th = (k.steps || {}).throat;
+  if (th && th.status === 'done' && v.extra.throat != null) th.score = v.extra.throat;
+  const sy = (k.steps || {}).symptoms;
+  if (sy && sy.status === 'done') for (const [key] of symptomsOf(sy)){
+    if (v.extra[key] == null) delete sy[key]; else sy[key] = v.extra[key];     // emptied = not answered
+  }
   delete k.syncedAt;
   await putFatigueCheck(k);
   pushFatigueLog();
@@ -3533,11 +3562,22 @@ const POSITION_LABELS = {
   right: 'lying, right side', upright: 'upright', sitting: 'sitting', standing: 'standing', headdown: 'head down',
   between: 'between positions', moving: 'moving'
 };
+/* The symptoms step (native SymptomQuestion, same keys and scale): 0–5 each; a key that is
+   absent was not answered, which is not the same as 0, "nothing". */
+const SYMPTOMS = [['headache', 'Headache'], ['dryEyes', 'Dry eyes'], ['tiredPainfulEyes', 'Tired or painful eyes']];
+/* On its first evening (2026-12-28) the step asked eye pain and tired eyes apart. An answer
+   given then keeps its own questions: shown, edited and sent as it was, never merged. */
+const SYMPTOMS_FIRST = [['headache', 'Headache'], ['eyePain', 'Eye pain'], ['dryEyes', 'Dry eyes'], ['tiredEyes', 'Tired eyes']];
+const symptomsOf = y => y.eyePain != null || y.tiredEyes != null ? SYMPTOMS_FIRST : SYMPTOMS;
+/* A record that asked about the mouth or throat and nothing else: the check 10 min after the rise. */
+const fcThroatOnly = k => { const s = Object.keys(k.steps || {}); return s.length === 1 && s[0] === 'throat'; };
 function fatigueCheckLines(k){
   const st = k.steps || {}, out = [];
   out.push((k.label || 'fatigue check') + (k.anchor === 'manual' ? '' : ' (' + fcColumn(k) + ')') +
     (k.dueAt ? ' · due ' + fmtClock(k.dueAt) + ', started ' + fmtClock(k.at) : ' · started ' + fmtClock(k.at)) +
     (upCfg && upCfg.url ? (k.syncedAt ? ' · on the server' : ' · waiting for the server') : ''));
+  const th = st.throat;
+  if (th) out.push('Dry mouth or throat — ' + (th.status === 'done' ? th.score + '/' + (th.scale || 5) + (th.note ? ' · “' + th.note + '”' : '') : 'skipped'));
   const r = st.strap;
   if (r) out.push('Strap — ' + (r.status === 'done'
     ? 'HR ' + r.hr + ' bpm · HRV ' + r.rmssd + ' ms (RMSSD) · ' + r.beats + ' beats' +
@@ -3554,6 +3594,10 @@ function fatigueCheckLines(k){
     : 'skipped'));
   const e = st.eyes;
   if (e) out.push('Eyes — ' + (e.status === 'done' ? e.score + '/' + (e.scale || 5) + (e.note ? ' · “' + e.note + '”' : '') : 'skipped'));
+  const y = st.symptoms;
+  if (y) out.push('Symptoms — ' + (y.status !== 'done' ? 'skipped'
+    : symptomsOf(y).every(([key]) => y[key] === 0) ? 'nothing to report'
+    : symptomsOf(y).map(([key, name]) => name + ' ' + (y[key] == null ? '–' : y[key] + '/' + (y.scale || 5))).join(' · ')));
   return out;
 }
 /* The cardio sessions, as entries of the day log — everything a row of
@@ -3571,7 +3615,8 @@ const mmss = v => v == null ? null :
   Math.floor(v / 60) + ':' + String(Math.round(v % 60)).padStart(2, '0');
 function runTitle(r, running){
   const t1 = r.ended ? Date.parse(r.ended) : 0;
-  return (r.activity === 'walk' ? '🚶 Brisk walk' : '🏃 Run') + (t1 ? ' · ' + (r.durationSeconds != null ? mmss(r.durationSeconds) + ' ' : '') + '→ ' + fmtClock(t1)
+  // In progress it is neither yet: the end says which (applyKind).
+  return (r.id === running && !t1 ? '🫀 Cardio' : r.activity === 'walk' ? '🚶 Brisk walk' : '🏃 Run') + (t1 ? ' · ' + (r.durationSeconds != null ? mmss(r.durationSeconds) + ' ' : '') + '→ ' + fmtClock(t1)
                         : r.id === running ? ' · running' : ' · never ended');
 }
 /* Four lines at most, each a family: the effort (range, time in it, peak, RPE, sync), the
@@ -3809,7 +3854,7 @@ $('#anxtest').onclick = async () => {
    Any number of checks a day. Each hangs on one of the day's two fixed points — a delay
    AFTER the last wake-up, or a delay BEFORE the next sleep time (the next alarm minus the
    sleep duration of ⚙ → Sleep) — and is made of up to four steps, always run in the same
-   order: strap test, PVT, fatigue question, eyes. This replaces the single question that rang
+   order: strap test, PVT, fatigue question, symptoms. This replaces the single question that rang
    45 minutes after the rise; the list starts empty (2026-10-07) — no check rings until made.
 
    The list lives here; the clocks, the ring and the check itself are native (FatigueChecks),
@@ -3838,11 +3883,12 @@ function fcLabel(k){
    be named "<what> <when>": "HRV +5min", "Fatigue -1h sleep". */
 function fcColumn(k){
   if (k.anchor === 'manual') return 'manual_test';     // the heart page's test, by hand
+  if (k.anchor === 'day') return 'end of day';         // the symptoms asked with the anxiety check
   const m = Math.max(0, k.offsetMin | 0), sleep = k.anchor === 'sleep';
   const d = m < 60 ? m + 'min' : Math.floor(m / 60) + 'h' + (m % 60 ? String(m % 60).padStart(2, '0') : '');
   return (sleep ? '-' : '+') + d + (sleep ? ' sleep' : '');
 }
-const fcSteps = k => [k.strap && 'strap test', k.pvt && 'PVT', k.question && 'fatigue question', k.eyes && 'eyes']
+const fcSteps = k => [k.throat && 'dry mouth or throat', k.strap && 'strap test', k.pvt && 'PVT', k.question && 'fatigue question', k.symptoms && 'symptoms']
   .filter(Boolean).join(' · ') || 'no step';
 // In day order: the morning's checks by their delay, then the evening's, furthest from bed first.
 const fcOrder = (a, b) => (a.anchor === 'sleep') - (b.anchor === 'sleep') ||
@@ -3880,6 +3926,23 @@ async function loadFatigueChecks(){
   }
   // Never saved: no check (FC_DEFAULT). An empty list is a choice, and is kept.
   fatigueChecks = Array.isArray(saved) ? saved : FC_DEFAULT.map(k => Object.assign({}, k));
+  /* The symptoms step is on unless a check says otherwise — the native rule
+     (FatigueChecks.symptoms): the checks made before 2026-12-28 all ask it. */
+  fatigueChecks = fatigueChecks.map(k => Object.assign({}, k, {symptoms: k.symptoms !== false}));
+  /* The check Maxime asked for (2026-12-29): made once, 10 min after wake-up, asking only how
+     dry the mouth or throat was. The native side makes it too, under the same id, for a first
+     morning with the app never opened. From then on it is a check like the others — edited or
+     deleted in ⚙ → Day, and never made again. */
+  try {
+    if (!await getMeta('throatCheckMade')){
+      if (!fatigueChecks.some(k => k.throat) && fatigueChecks.length < FC_MAX){
+        fatigueChecks = fatigueChecks.concat({id: 'throat-wake-10', anchor: 'wake', offsetMin: 10, throat: true,
+          strap: false, pvt: false, question: false, symptoms: false}).sort(fcOrder);
+        await setMeta('fatigueChecks', fatigueChecks);
+      }
+      await setMeta('throatCheckMade', true);
+    }
+  } catch(_){}
   fcLoaded = true;
 }
 
@@ -3929,11 +3992,11 @@ function paintFatigueChecks(){
 }
 
 async function testFatigueCheck(k){
-  if (!k.strap && !k.pvt && !k.question && !k.eyes) return toast('Pick at least one step');
+  if (!k.throat && !k.strap && !k.pvt && !k.question && !k.symptoms) return toast('Pick at least one step');
   if (!nativeFatigue) return toast('Needs the APK — the check is a screen of the installed app');
   try {
     await nativeFatigue.test({id: k.id, anchor: k.anchor, offsetMin: k.offsetMin, strap: !!k.strap,
-      pvt: !!k.pvt, question: !!k.question, eyes: !!k.eyes, strapAddress: strapAddress()});
+      pvt: !!k.pvt, question: !!k.question, symptoms: !!k.symptoms, throat: !!k.throat, strapAddress: strapAddress()});
     // It rings through the real path (alarm → notification → screen), so locking the phone
     // tests what a real check does.
     toast('Rings in 5 seconds — lock the phone to test it like a real check');
@@ -3950,7 +4013,7 @@ function paintFcSheet(){
       : ' — counted from the wake-up you log (or "I\'m up" on the alarm)') + '.';
 }
 function openFcSheet(k){
-  fcEdit = k ? Object.assign({}, k) : {id: uid(), anchor: 'wake', offsetMin: 5, strap: true, pvt: true, question: true, isNew: true};
+  fcEdit = k ? Object.assign({}, k) : {id: uid(), anchor: 'wake', offsetMin: 5, strap: true, pvt: true, question: true, symptoms: true, isNew: true};
   $('#fctitle').textContent = k ? 'Edit fatigue check' : 'New fatigue check';
   $('#fcoffset').value = offsetText(fcEdit.offsetMin);
   $('#fcdelete').hidden = !k;
@@ -3963,8 +4026,8 @@ const closeFcSheet = () => { $('#fcsheet').classList.remove('on'); fcEdit = null
 function readFcSheet(){
   const m = parseOffset($('#fcoffset').value);
   if (isNaN(m) || m > 720){ toast('Write the delay as minutes or h:mm, 12 h at most'); return null; }
-  if (!fcEdit.strap && !fcEdit.pvt && !fcEdit.question && !fcEdit.eyes){ toast('Pick at least one step'); return null; }
-  return {id: fcEdit.id, anchor: fcEdit.anchor, offsetMin: m, strap: !!fcEdit.strap, pvt: !!fcEdit.pvt, question: !!fcEdit.question, eyes: !!fcEdit.eyes};
+  if (!fcEdit.throat && !fcEdit.strap && !fcEdit.pvt && !fcEdit.question && !fcEdit.symptoms){ toast('Pick at least one step'); return null; }
+  return {id: fcEdit.id, anchor: fcEdit.anchor, offsetMin: m, strap: !!fcEdit.strap, pvt: !!fcEdit.pvt, question: !!fcEdit.question, symptoms: !!fcEdit.symptoms, throat: !!fcEdit.throat};
 }
 
 $('#fcadd').onclick = () => openFcSheet(null);
@@ -4626,21 +4689,19 @@ function paintSun(){
   } else { mm.style.display = 'none'; mm.textContent = ''; }
 }
 /* ---------- day-mode event tracking ----------
-   Event types are created once (morning walk, headache, …); logging an occurrence is one
-   tap on the type's button, then a note plus any number of pictures in the popup. The
-   moment saved is the TAP — the event's start — not the later press on Save, so writing a
-   long note never shifts the recorded time. Types come in two categories, habits (things
-   done — walk, stretching) and issues (things suffered — headache); rows without a cat
-   predate the split and read as issues, which is what they all were. Deleting a type
-   removes only the button: entries already logged are records of days that happened and
-   are kept, the same rule as the walk toggle. Each entry is kept in IndexedDB — photos as
-   blobs, like the audio itself — shown in the log, and sent to the server (pushEvents)
-   without its photos. (The stores and log fields keep their
-   historical names, issues/issuelogs/issueId: renaming them means migrating user data for
-   zero benefit — "event" is the concept, not the storage key.) */
+   Two buttons on Home, each shown by its ⚙ → Day switch: the morning walk and the melatonin.
+   Logging one is a tap, then a note plus any number of pictures in the popup. The moment
+   saved is the TAP — not the later press on Save, so writing a long note never shifts the
+   recorded time. Each entry is kept in IndexedDB — photos as blobs, like the audio itself —
+   and shown in the log.
+
+   Until 2026-12-28 he could also make his own buttons, "habits" and "issues" (headache, dry
+   eyes, …). They had to be remembered to be tapped, and were not: the symptoms are now asked
+   by the checks that ring (the symptoms step). The buttons are gone; what they logged is
+   not — the types stay in their store (they say which entries were habits), the entries in
+   the log open and edit as before, and any still unsent go to the server (pushEvents). (The
+   stores and log fields keep their historical names, issues/issuelogs/issueId.) */
 const allEvents   = async () => req((await os('issues','readonly')).getAll());
-const putEvent    = async ev => { await req((await os('issues','readwrite')).put(ev)); vaultSoon(); };
-const delEvent    = async id => { await req((await os('issues','readwrite')).delete(id)); vaultSoon(); };
 const putEventLog = async l => { await req((await os('issuelogs','readwrite')).put(l)); vaultSoon(); };
 const delEventLog = async id => { await req((await os('issuelogs','readwrite')).delete(id)); vaultSoon(); };
 const allEventLogs = async () => req((await os('issuelogs','readonly')).getAll());
@@ -4664,20 +4725,18 @@ const MELATONIN = {id: 'melatonin', name: '💊 Melatonin'};
 // Pinned habits and the marker row each one also writes into the sessions store.
 const PINNED_MARKER = {[MORNING_WALK.id]: 'morning-walk', [MELATONIN.id]: 'melatonin'};
 
-let events = [], logEvent = null, logAt = 0, logPhotos = [];
+let logEvent = null, logAt = 0, logPhotos = [];
 
 async function paintEvents(){
-  events = (await allEvents()).sort((a, b) => a.name.localeCompare(b.name));
-  const habits = events.filter(ev => ev.cat === 'habit');
-  const others = events.filter(ev => ev.cat !== 'habit');
-  if (settings.melatonin) habits.unshift(MELATONIN);
-  if (settings.morningWalk) habits.unshift(MORNING_WALK);
+  const habits = [];
+  if (settings.morningWalk) habits.push(MORNING_WALK);
+  if (settings.melatonin) habits.push(MELATONIN);
   // Each card says when it was last logged, so "did I already take it today?" is answered
   // by looking, not by opening the log.
   const last = {};
   try { for (const l of await allEventLogs()) if (!(last[l.issueId] >= l.at)) last[l.issueId] = l.at; } catch(_){}
-  fillEventGrid($('#habitgrid'), habits, last, 'habit');
-  fillEventGrid($('#issuegrid'), others, last, 'issue');
+  $('#habithead').hidden = !habits.length;
+  fillEventGrid($('#habitgrid'), habits, last);
 }
 const isToday = at => !!at && new Date(at).toDateString() === new Date().toDateString();
 function lastLoggedLabel(at){
@@ -4694,17 +4753,11 @@ function splitName(name){
   const m = (name || '').match(EMOJI_LEAD);
   return m ? {icon: m[1], words: name.slice(m[0].length)} : {icon: '', words: name || ''};
 }
-function fillEventGrid(grid, list, last = {}, kind = 'habit'){
+function fillEventGrid(grid, list, last){
   grid.innerHTML = '';
-  if (!list.length){
-    const p = document.createElement('div'); p.className = 'evempty';
-    p.textContent = kind === 'habit' ? 'No habits yet — add one to track it every day.' : 'No issues tracked — add one when something bothers you.';
-    grid.appendChild(p);
-    return;
-  }
   for (const ev of list){
     const b = document.createElement('button');
-    b.className = 'eventbtn ' + kind;
+    b.className = 'eventbtn habit';
     const {icon, words} = splitName(ev.name);
     const ic = document.createElement('span'); ic.className = 'evicon' + (icon ? '' : ' letter');
     ic.textContent = icon || (words.charAt(0) || '?').toUpperCase();
@@ -4712,57 +4765,21 @@ function fillEventGrid(grid, list, last = {}, kind = 'habit'){
     const nm = document.createElement('span'); nm.className = 'evname'; nm.textContent = words;
     const s = document.createElement('span'); s.className = 'evlast';
     const at = last[ev.id];
-    s.textContent = lastLoggedLabel(at) || (kind === 'habit' ? 'Not logged yet' : 'Never logged');
+    s.textContent = lastLoggedLabel(at) || 'Not logged yet';
     tx.append(nm, s);
     b.append(ic, tx);
-    if (kind === 'habit' && isToday(at)) b.classList.add('done');
-    // Hold to delete (the pinned habits belong to their ⚙ switches): no ✕ on every card.
-    let held = false, timer = 0;
-    const cancel = () => clearTimeout(timer);
-    if (!PINNED_MARKER[ev.id]){
-      b.addEventListener('pointerdown', () => { held = false; cancel(); timer = setTimeout(() => {
-        held = true; if (navigator.vibrate) navigator.vibrate(20); deleteEventType(ev); }, 550); });
-      for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, cancel);
-      b.addEventListener('contextmenu', e => e.preventDefault());
-    }
-    b.onclick = () => { if (held){ held = false; return; } openEventSheet(ev); };
+    if (isToday(at)) b.classList.add('done');
+    b.onclick = () => openEventSheet(ev);
     grid.appendChild(b);
   }
 }
-async function deleteEventType(ev){
-  if (!confirm('Delete "' + ev.name + '"? Entries already logged are kept.')) return;
-  await delEvent(ev.id);
-  await paintEvents();
-  toast('"' + ev.name + '" deleted');
-}
-const addEventType = cat => async () => {
-  const name = (prompt(cat === 'habit'
-    ? 'New habit name (e.g. stretching, reading outside):'
-    : 'New issue name (e.g. headache, back pain):') || '').trim();
-  if (!name) return;
-  if (events.some(ev => ev.name.toLowerCase() === name.toLowerCase()))
-    return toast('"' + name + '" already exists');
-  await putEvent({id: uid(), name: name, cat: cat, createdAt: Date.now()});
-  await paintEvents();
-  toast('"' + name + '" added');
-};
 /* Tools (2026-11-17): the pages that are not logged — Heart, Log, Phone — and the switch to
    the night, as cards on Home rather than a row of buttons on every screen. */
 for (const b of document.querySelectorAll('#toolgrid button')) b.onclick = () => document.getElementById(b.dataset.go).click();
 
-/* One Add: tapped, it asks which kind. */
-const addPick = on => { $('#addany').hidden = on; $('#addpick').hidden = !on; };
-$('#addany').onclick = () => addPick(true);
-$('#addno').onclick = () => addPick(false);
-$('#addhabit').onclick = () => { addPick(false); addEventType('habit')(); };
-$('#addissue').onclick = () => { addPick(false); addEventType('issue')(); };
-
 function openEventSheet(ev){
   logEvent = ev; logAt = Date.now(); logPhotos = [];   // the tap is the start
   $('#evtitle').textContent = ev.name;
-  const del = $('#evdelete');
-  del.hidden = !!PINNED_MARKER[ev.id];
-  del.textContent = 'Delete "' + splitName(ev.name).words + '"';
   $('#evnote').value = '';
   $('#evthumbs').innerHTML = '';
   $('#eventsheet').classList.add('on');
@@ -4828,12 +4845,6 @@ $('#evsave').onclick = async () => {
   paintEvents();   // the card now says "✓ Today"
 };
 $('#evclose').onclick = closeEventSheet;
-$('#evdelete').onclick = async () => {
-  const ev = logEvent;
-  if (!ev) return;
-  closeEventSheet();
-  await deleteEventType(ev);
-};
 $('#eventsheet').onclick = e => { if (e.target.id === 'eventsheet') closeEventSheet(); };
 
 $('#modenav').onclick = () => {
@@ -4916,7 +4927,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   let hr = 0, lastHrAt = 0, connectedAt = 0, peak = 0;
   let outSince = null, outDir = null, alerting = false, lastAlertAt = 0;
   let phase = 'ready', startedAt = 0, endedAt = 0;
-  let connecting = null;            // 'walk' | 'run' while the strap connects for a start tap
+  let connecting = false;           // while the strap connects for a start tap
   let tIn = 0, tBand = Array(NB).fill(0), lastTick = performance.now();
   // The run is a chain of stages. 'warmup' (part 0) lasts from the start tap until the range
   // low is first reached. Then each part is two halves: 'reach', the climb to the range high
@@ -4927,17 +4938,17 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // unset rather than guessed. `parts` holds the finished stages, each with its `kind`.
   // Cool down pressed mid-climb ends the climb at the tap: the part goes into its rest
   // (`maxHit` false — no time to reach, the high never was) and the rest runs to the low
-  // like any other; only then does the cool down begin (Maxime, 2026-09-25). A brisk walk
-  // (`walk`) has no stages at all: one session — time, bands and peak, no parts, no alerts.
+  // like any other; only then does the cool down begin (Maxime, 2026-09-25). Every
+  // session runs on these stages (Maxime, 2026-12-29: one Cardio button); `maxSeen`, the range
+  // high reached at least once, is what makes it a run. Never reached, it was a brisk walk:
+  // no alert has sounded, and it is filed as one — time, bands, peak, one speed, no parts.
   let parts = [], stage = 'warmup', partStart = 0, maxAt = 0, partIn = 0, cool = false;
-  let maxHit = false, walk = false;
+  let maxHit = false, maxSeen = false, maxSince = 0;
   // Anything shorter than this is the heart wavering across a limit, not a part of the run:
   // its time joins the part before.
   const MIN_PART = 30;
   let lastEndedId = null;
-  // Alerts stay silent until the heart rate has reached the min once —
-  // starting a session at rest must not trip the below-range alarm.
-  let reachedMin = false;
+  let reachedMin = false;                     // the min reached once: the warm-up is over
   let audioCtx = null;
 
   const PROFILE = { hrmax:189, resting:57 };
@@ -4970,12 +4981,80 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     try { id ? localStorage.setItem('za-cur', id) : localStorage.removeItem('za-cur'); } catch(e){}
   }
 
+  /* The averages of past runs, kept for the end screen's comparison (Maxime, 2026-12-22).
+     The log itself clears a run UPLOAD_KEEP_DAYS after its sync, too soon to hold ten runs
+     at the same limits, so each finished run leaves one small row here: its two limits and
+     its two averages. A run whose limits were moved after the warm-up leaves none — its
+     parts were not all run between the same two numbers. */
+  const avgOf = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  const runAvgs = e => { const d = e.partsDetail || [];
+    return { reach: avgOf(d.map(p => p.toMax)), rest: avgOf(d.map(p => p.recovery)) }; };
+  const RUN_AVGS_KEEP = 300;
+  let pastRuns = [];
+  try { pastRuns = JSON.parse(localStorage.getItem('za-runavgs') || '[]'); } catch(e){}
+  function keepRunAvgs(){
+    const rows = new Map(pastRuns.map(r => [r.id, r]));
+    for (const e of sessLog){
+      if (!e.ended) continue;
+      if (e.activity === 'walk'){ rows.delete(e.id); continue; }      // a run put right as a walk
+      const a = runAvgs(e);
+      if (e.limitsMoved || (a.reach == null && a.rest == null)) rows.delete(e.id);
+      else rows.set(e.id, { id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach: a.reach, rest: a.rest,
+        kmh: typeof e.reachKmh === 'number' ? e.reachKmh : null });
+    }
+    pastRuns = [...rows.values()].sort((a, b) => Date.parse(a.started) - Date.parse(b.started)).slice(-RUN_AVGS_KEEP);
+    try { localStorage.setItem('za-runavgs', JSON.stringify(pastRuns)); } catch(e){}
+  }
+  keepRunAvgs();                              // the runs already in the log count from the start
+  /* The runs from before this list existed, or that left the log while an install without it
+     was on the phone (2026-12-27): build-www.mjs puts their averages from the Mac's records
+     beside the page. Taken once per file, so a run deleted here does not come back. */
+  function addPastRuns(rows){
+    const have = new Set(pastRuns.map(r => r.id));
+    pastRuns.push(...rows.filter(r => r && r.id && !have.has(r.id)));
+    keepRunAvgs(); vaultSoon();
+  }
+  if (NATIVE) fetch('run-history.json').then(r => r.ok ? r.json() : null).then(h => {
+    if (!h || localStorage.getItem('za-runhist') === h.upTo) return;
+    addPastRuns(h.runs);
+    localStorage.setItem('za-runhist', h.upTo);
+  }).catch(() => {});
+
   function saveLog(){
+    keepRunAvgs();                            // before the filter: a run leaves the log, not these
     // Kept UPLOAD_KEEP_DAYS once synced; one the server never took stays until it does.
     const cutoff = Date.now() - UPLOAD_KEEP_DAYS * 86400e3;
     sessLog = sessLog.filter(s => Date.parse(s.started) > cutoff || !s.syncedAt);
     try { localStorage.setItem('za-sessions', JSON.stringify(sessLog)); } catch(e){}
     vaultSoon();
+  }
+
+  /* Run or brisk walk (Maxime, 2026-12-29): the range high reached at least once is a run,
+     never reached it was a brisk walk. The engine says which (`maxSeen`), and the end screen
+     lets him put it right — a run stopped before the high, a false spike of the strap. So
+     both records are kept here, off the entry, and the entry carries only its own: a walk's
+     is the one the Brisk walk button made, a run's the one Run made. */
+  const KIND_KEYS = ['parts', 'partsDetail', 'warmupSeconds', 'cooldownSeconds', 'reachKmh', 'restKmh',
+    'reachGpsSeconds', 'restGpsSeconds', 'limitsMoved', 'walkKmh', 'walkGpsSeconds'];
+  let kinds = {};                             // id → {auto, pick, run: {…}, walk: {…}}
+  try { kinds = JSON.parse(localStorage.getItem('za-kinds') || '{}'); } catch(e){}
+  function applyKind(e){
+    const k = kinds[e.id];
+    if (!k) return;
+    e.activity = k.pick || k.auto;
+    for (const key of KIND_KEYS) delete e[key];
+    Object.assign(e, k[e.activity]);
+    for (const id in kinds) if (!sessLog.some(x => x.id === id)) delete kinds[id];
+    try { localStorage.setItem('za-kinds', JSON.stringify(kinds)); } catch(_){}
+  }
+  function pickKind(id, kind){
+    const e = sessLog.find(x => x.id === id);
+    if (!e || !kinds[id] || e.activity === kind) return;
+    kinds[id].pick = kind;
+    applyKind(e);
+    delete e.syncedAt;                        // the entry changed — upload it again
+    saveLog(); pushLog();
   }
   // The runs are listed on Audio Timer's own log page, which reads the store directly. What
   // it cannot do from there is delete: this script holds the log in memory and would write
@@ -5003,6 +5082,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     remove(id){
       if (id === curSessionId) return false;
       sessLog = sessLog.filter(x => x.id !== id);
+      pastRuns = pastRuns.filter(x => x.id !== id);
       saveLog();
       return true;
     }
@@ -5011,7 +5091,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   function logStart(){
     const d = new Date();
     const e = {
-      activity: walk ? 'walk' : 'run',
+      activity: 'run',                        // settled at the end (applyKind)
       id: 'zs-' + d.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
       started: d.toISOString(),
       localDay: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') +
@@ -5020,6 +5100,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     };
     sessLog.push(e);
     setCur(e.id);
+    lastEndedId = null;                       // the closing frame to come is this session's
     saveLog(); pushLog();
   }
 
@@ -5034,27 +5115,28 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // lands: it finishes the last stage on the end tap, a moment after logEnd() has run.
   function logParts(e){
     const kmh = v => typeof v === 'number' && isFinite(v) ? Math.round(v * 10) / 10 : null;
-    if (e.activity === 'walk') {                        // one session, no stages to keep:
-      e.walkKmh = kmh(natGps.walk);                     // one average speed over the walk
-      e.walkGpsSeconds = Math.round(natGps.walkSec);
-      return;
-    }
+    const old = kinds[e.id] || {}, r = {};
     const num = numbered();
     const dur = k => { const p = parts.find(x => x.kind === k); return p ? Math.round(p.dur) : null; };
-    e.parts = num.length;
-    e.partsDetail = num.map(p => ({
+    r.parts = num.length;
+    r.partsDetail = num.map(p => ({
       inRange: Math.round(p.inRange),
       toMax: p.toMax == null ? null : Math.round(p.toMax),
       recovery: p.recovery == null ? null : Math.round(p.recovery),
       target: p.target
     }));
-    e.warmupSeconds = dur('warmup');
-    e.cooldownSeconds = dur('cooldown');
+    r.warmupSeconds = dur('warmup');
+    r.cooldownSeconds = dur('cooldown');
     // Average speed over every climb (m) and every rest (r) — blank without a GPS fix.
-    e.reachKmh = kmh(natGps.reach);
-    e.restKmh = kmh(natGps.rest);
-    e.reachGpsSeconds = Math.round(natGps.reachSec);
-    e.restGpsSeconds = Math.round(natGps.restSec);
+    r.reachKmh = kmh(natGps.reach);
+    r.restKmh = kmh(natGps.rest);
+    r.reachGpsSeconds = Math.round(natGps.reachSec);
+    r.restGpsSeconds = Math.round(natGps.restSec);
+    if (e.limitsMoved || (old.run && old.run.limitsMoved)) r.limitsMoved = true;
+    // As a walk: one session, no stages to keep, one average speed over the whole of it.
+    kinds[e.id] = { auto: maxSeen ? 'run' : 'walk', pick: old.pick, run: r,
+      walk: { walkKmh: kmh(natGps.walk), walkGpsSeconds: Math.round(natGps.walkSec) } };
+    applyKind(e);
   }
   function logEnd(){
     const e = sessLog.find(x => x.id === curSessionId);
@@ -5085,10 +5167,21 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (!id) return;
     rpeFor = id;
     $('rpeNote').value = '';
+    paintKind();
     [...$('rpeGrid').children].forEach(b => b.classList.remove('on'));
     $('rpeDlg').showModal();
   }
   let rpeFor = null;
+  // Brisk walk or Run on the end screen: what the heart rate said, and the tap that corrects it.
+  function paintKind(){
+    const e = sessLog.find(x => x.id === rpeFor), k = e && kinds[e.id];
+    $('kindPick').hidden = $('kindWhy').hidden = !k;
+    if (!k) return;
+    for (const b of $('kindPick').children) b.setAttribute('aria-pressed', b.dataset.kind === e.activity ? 'true' : 'false');
+    $('kindWhy').textContent = (k.auto === 'run' ? e.maxBpm + ' bpm reached' : e.maxBpm + ' bpm never reached') +
+      (e.activity === k.auto ? ' — tap the other one if that is wrong.' : ' — corrected by you.');
+  }
+  for (const b of $('kindPick').children) b.addEventListener('click', () => { pickKind(rpeFor, b.dataset.kind); paintKind(); });
 
   function setSync(text, bad){
     for (const el of [$('syncStatus')]){
@@ -5285,7 +5378,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       $('b' + i).parentElement.classList.toggle('on', i === cur);
     }
     renderPart();
-    // Idle: the choice of session (Brisk walk / Run), each connecting the strap itself.
+    // Idle: the Cardio button, which connects the strap itself.
     // Running: End session alone.
     const btn = $('session');
     btn.hidden = phase !== 'active';
@@ -5298,7 +5391,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (connecting){
       setState('idle');
       zoneRoot.classList.remove('pulsing');
-      line.innerHTML = (connecting === 'walk' ? 'Brisk walk' : 'Run') + '<span class="sub">' +
+      line.innerHTML = 'Cardio<span class="sub">' +
         (!connected ? 'connecting the Polar H10…' : hr > 0 ? 'Polar H10 connected — starting'
           : 'Polar H10 connected — waiting for the heart rate…') + '</span>';
       return;
@@ -5308,7 +5401,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       zoneRoot.classList.remove('pulsing');
       line.innerHTML = '<span class="sub">' + (wantConnected ? 'reconnecting…'
         : phase === 'active' ? 'no sensor — tap here to reconnect'
-        : 'pick Brisk walk or Run — the strap connects first') + '</span>';
+        : 'tap Cardio — the strap connects first') + '</span>';
       return;
     }
     if (hr <= 0){
@@ -5320,7 +5413,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (phase === 'ready'){
       setState('idle');
       zoneRoot.classList.remove('pulsing');
-      line.innerHTML = 'Ready<span class="sub">pick Brisk walk or Run — then hold ' + settings.min + '–' + settings.max + '</span>';
+      line.innerHTML = 'Ready<span class="sub">tap Cardio — then hold ' + settings.min + '–' + settings.max + '</span>';
       return;
     }
 
@@ -5328,21 +5421,14 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       setState('idle');
       zoneRoot.classList.remove('pulsing');
       const n = numbered().length;
-      line.innerHTML = 'Session done<span class="sub">' + (walk ? '' : n + ' part' + (n === 1 ? '' : 's') + ' — ') + 'timer stopped, alerts off</span>';
-      return;
-    }
-    if (walk){
-      setState('idle');
-      zoneRoot.classList.remove('pulsing');
-      line.innerHTML = 'Brisk walk<span class="sub">no alerts — ' +
-        (hr < settings.min ? 'under ' : hr > settings.max ? 'over ' : 'in ') + settings.min + '–' + settings.max + '</span>';
+      line.innerHTML = 'Session done<span class="sub">' + n + ' part' + (n === 1 ? '' : 's') + ' — timer stopped, alerts off</span>';
       return;
     }
     if (outSince === null){
       if (!reachedMin && hr < settings.min){
         setState('idle');
         zoneRoot.classList.remove('pulsing');
-        line.innerHTML = 'Warm-up<span class="sub">alerts arm once you reach ' + settings.min + '</span>';
+        line.innerHTML = 'Warm-up<span class="sub">no alert before you reach ' + settings.max + '</span>';
         return;
       }
       zoneRoot.classList.remove('pulsing');
@@ -5350,6 +5436,12 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       if (stage === 'cooldown'){
         setState('idle');
         line.innerHTML = 'Cool down<span class="sub">below-range alert off</span>';
+        return;
+      }
+      // Under the low before the high was ever reached: maybe a brisk walk, so nothing sounds.
+      if (!maxSeen && hr < settings.min){
+        setState('idle');
+        line.innerHTML = 'Under ' + settings.min + '<span class="sub">no alert before you reach ' + settings.max + '</span>';
         return;
       }
       setState('in');
@@ -5377,9 +5469,6 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   // Live summary of the part in progress: the bar under the stats and, when
   // the dialog is open, its dashed row. Finished parts only redraw on change.
   function renderPart(){
-    // A walk has no parts: no bar, no Cool down.
-    $('partsbar').hidden = walk && phase !== 'ready';
-    if (walk && phase !== 'ready'){ $('coolBtn').hidden = true; return; }
     const n = numbered().length + 1, cnt = numbered().length;
     $('partnow').innerHTML = phase === 'ready'
       ? 'Part <b>0</b> · warm-up on start'
@@ -5488,9 +5577,14 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (!heldSince) heldSince = now;
     return now - heldSince >= settings.delay * 1000;
   }
+  // Has the range high been reached yet? The rule of `held`, whatever the stage.
+  function watchMax(now){
+    if (hr < settings.max){ maxSince = 0; return; }
+    if (!maxSince) maxSince = now;
+    if (now - maxSince >= settings.delay * 1000) maxSeen = true;
+  }
   // The stage machine, one sample at a time.
   function stepStages(){
-    if (walk) return;
     const now = Date.now();
     if (stage === 'warmup'){
       if (hr >= settings.min){ heldSince = 0; closeStage(now, 'reach'); }
@@ -5503,15 +5597,17 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     } else if (stage === 'rest' && hr <= settings.min){
       heldSince = 0;
       closeStage(now, cool ? 'cooldown' : 'reach');
-      if (settings.vib) vibrate([90, 70, 90]);
-      ringFor(10000);                         // the low rings like the high, as natively
+      if (maxSeen){
+        if (settings.vib) vibrate([90, 70, 90]);
+        ringFor(10000);                       // the low rings like the high, as natively
+      }
       const last = parts[parts.length - 1];
       if (last && last.kind === 'part' && last.recovery != null)
         announce('Part ' + numbered().length + ' done. Rest ' + spoken(last.recovery) + '.');
     }
   }
   function setCool(on){
-    if (walk || phase !== 'active' || stage === 'warmup' || stage === 'cooldown') return;
+    if (phase !== 'active' || stage === 'warmup' || stage === 'cooldown') return;
     if (NATIVE){ NativeSession.cooldown(on); return; }
     cool = on;
     if (cool){ outSince = null; outDir = null; alerting = false; if (navigator.vibrate) navigator.vibrate(0); }
@@ -5559,13 +5655,12 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (phase !== 'active'){ render(); return; }
     if (hr > peak) peak = hr;
     if (hr >= settings.min) reachedMin = true;
+    watchMax(Date.now());
     let out = hr < settings.min ? 'low' : hr > settings.max ? 'high' : null;
-    // The below-range alarm arms only once the min has been reached —
-    // before that, being low is just the warm-up.
+    // The below-range alarm arms only once the max has been reached: until then the session
+    // may be a brisk walk, which never alerts (Maxime, 2026-09-26 and 12-29).
     // ...and once Cool down is pressed it is off for good.
-    if (out === 'low' && (!reachedMin || cool)) out = null;
-    // A brisk walk never alerts, whatever the ring and vibrate settings (Maxime, 2026-09-26).
-    if (walk) out = null;
+    if (out === 'low' && (!maxSeen || cool)) out = null;
     if (!out){ outSince = null; outDir = null; alerting = false; }
     else {
       if (outSince === null || outDir !== out){ outSince = now; outDir = out; alerting = false; }
@@ -5596,7 +5691,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     natReach = s.reach || 0;
     natRest = s.rest || 0;
     // GPS: the status beside the battery, and the session's average speeds (km/h) for the
-    // record — climbs (m) and rests (r) of a run, or the whole of a brisk walk, over the
+    // record — climbs (m) and rests (r) of a run, and the whole session, over the
     // seconds the GPS saw.
     natGps = { reach: s.reachKmh, rest: s.restKmh, reachSec: s.reachGpsSec || 0, restSec: s.restGpsSec || 0,
       walk: s.walkKmh, walkSec: s.walkGpsSec || 0 };
@@ -5605,7 +5700,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     const wasStage = stage, wasPhase = phase0;
     stage = s.stage || 'warmup';
     cool = !!s.cool;
-    walk = !!s.walk;
+    maxSeen = !!s.maxSeen;
     tIn = s.tIn || 0;
     if (Array.isArray(s.bands) && s.bands.length === NB) tBand = s.bands;
     peak = s.peak || 0;
@@ -5637,7 +5732,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     // The service finishes the last stage on the end tap; logEnd() ran before that frame.
     if (wasPhase === 'active' && phase === 'done' && lastEndedId){
       const e = sessLog.find(x => x.id === lastEndedId);
-      if (e){ logParts(e); delete e.syncedAt; saveLog(); pushLog(); }
+      if (e){ logParts(e); delete e.syncedAt; saveLog(); pushLog(); paintKind(); }
     }
     render();
   }
@@ -5650,31 +5745,30 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     });
   }
 
-  function startSession(asWalk){
-    walk = !!asWalk;
+  function startSession(){
     // The clock starts on the tap; the below-range alarm stays silent until
-    // the heart rate has reached the min once (reachedMin).
+    // the heart rate has reached the max once (maxSeen).
     phase = 'active'; startedAt = Date.now(); endedAt = 0;
     tIn = 0; tBand = Array(NB).fill(0); peak = 0;
     parts = []; partStart = Date.now(); maxAt = 0; partIn = 0; cool = false; maxHit = false;
-    heldSince = 0;
+    heldSince = 0; maxSeen = false; maxSince = 0;
     const fresh = isConnected() && hr > 0;
     reachedMin = fresh && hr >= settings.min;
     // Already at the range low on the tap: there is no warm-up to count.
     stage = reachedMin ? 'reach' : 'warmup';
     outSince = null; outDir = null; alerting = false;
     lastTick = performance.now();
-    announce('Session started. Alerts arm at ' + settings.min + '.');
+    announce('Session started. No alert before ' + settings.max + '.');
     renderPartsList(); render();
   }
 
   function endSession(){
-    if (!walk) closeStage(Date.now(), null);
+    closeStage(Date.now(), null);
     phase = 'done'; endedAt = Date.now();
     alerting = false; outSince = null; outDir = null;
     if (window.NativeBLE) NativeBLE.cancelVibrate();
     else if (navigator.vibrate) navigator.vibrate(0);
-    announce('Session done. ' + (walk ? '' : numbered().length + ' part' + (numbered().length === 1 ? '' : 's') + ', ') +
+    announce('Session done. ' + numbered().length + ' part' + (numbered().length === 1 ? '' : 's') + ', ' +
       spoken(tIn) + ' in range.');
     renderPartsList(); render();
   }
@@ -5788,12 +5882,28 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
      is already being looked for is waited on rather than answered with a second picker.
      A remembered strap that cannot be reached is forgotten, so the next try gets the picker
      back instead of looking for a strap that is gone. */
-  let ensuring = false;
-  async function ensureConnected(){
+  let ensuring = null;
+  /* keep: a strap that does not answer is not forgotten (the Heart page: it may just be in
+     its drawer, and the next try must not open an empty picker), and a search already running
+     is shared. wait: that search is waited out, then retried, instead of answering no. */
+  async function ensureConnected({keep = false, wait = false} = {}){
     if (isConnected()) return true;
-    if (ensuring) return false;
-    ensuring = true;
+    if (ensuring){
+      if (!wait) return keep ? ensuring : false;
+      await ensuring;
+      if (isConnected()) return true;
+    }
+    const mine = ensuring = findStrap(keep);
+    try { return await mine; } finally { if (ensuring === mine) ensuring = null; }
+  }
+  async function btReady(){
+    if (!window.NativeBLE || !NativeBLE.btOn || await NativeBLE.btOn() !== false) return true;
+    toast('Bluetooth is off — turn it on to reach the strap.');
+    return NativeBLE.btEnable();
+  }
+  async function findStrap(keep){
     try {
+      if (!await btReady()) return false;
       const remembered = !!(window.NativeBLE && NativeBLE.hasDevice && NativeBLE.hasDevice());
       toast(wantConnected || remembered ? 'Looking for the Polar H10…' : 'Connecting the Polar H10…');
       if (!wantConnected) await connect();
@@ -5803,49 +5913,51 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       const why = $('hint').textContent;
       if (phase !== 'active'){
         disconnect();                                 // stop looking — nothing is using it
-        if (remembered) NativeBLE.forgetDevice();
+        if (remembered && !keep) NativeBLE.forgetDevice();
       }
-      toast(remembered ? 'Polar H10 not found — try again to pick it from the list.'
+      if (keep && !liveOpen) return false;            // the Heart page was left meanwhile
+      toast(remembered && keep ? 'Polar H10 not found — put the strap on, electrodes wet.'
+          : remembered ? 'Polar H10 not found — try again to pick it from the list.'
           : (why && !/^(Choose|Looking)/.test(why)) ? why : 'Polar H10 not connected.');
       return false;
-    } finally { ensuring = false; }
+    } catch(e){ return false; }
   }
   /* And it is let go when nothing uses it: connected, the screen is kept awake and the
      service holds the link, which is only worth it during a session or on the Live page. */
   function releaseIfIdle(){
     if (phase !== 'active' && !liveOpen && (isConnected() || wantConnected)) disconnect();
   }
-  window.ZoneConn = { isConnected, ensure: ensureConnected };
+  window.ZoneConn = { isConnected, ensure: ensureConnected,
+    // Connected for a page that is gone: let go, unless a start tap is using the search.
+    releaseUnused(){ if (!connecting) releaseIfIdle(); } };
   $('stateline').addEventListener('click', () => { if (phase === 'active' && !isConnected()) ensureConnected(); });
   $('coolBtn').addEventListener('click', () => setCool(!cool));
-  // Two ways in (Maxime, 2026-09-25): Brisk walk, one plain session, or Run, the parts.
+  // One way in (Maxime, 2026-12-29): Cardio. What it was is settled at the end (applyKind).
   /* The tap shows the strap connecting first (Maxime, 2026-10-04), and the session opens
      once the heart rate comes in — or after 10 s connected without it. Cancel goes back to
-     the choice. */
-  $('connCancel').addEventListener('click', () => { connecting = null; releaseIfIdle(); render(); });
-  async function begin(asWalk){
+     the button. */
+  $('connCancel').addEventListener('click', () => { connecting = false; releaseIfIdle(); render(); });
+  async function begin(){
     if (phase === 'active' || connecting) return;
-    connecting = asWalk ? 'walk' : 'run';
+    connecting = true;
     render();
     // Starting needs the strap, and asks for it; a session that could not get it does not start.
-    let ok = await ensureConnected();
+    let ok = await ensureConnected({wait: true});
     for (let i = 0; ok && connecting && hr <= 0 && i < 40; i++) await new Promise(r => setTimeout(r, 250));
-    ok = ok && !!connecting;
-    connecting = null;
+    ok = ok && connecting;
+    connecting = false;
     if (!ok){ render(); return; }
-    walk = asWalk;
     // The service answers with a state push straight away, so the buttons
     // never wait on the next tick to change.
-    if (NATIVE) NativeSession.start(asWalk, {
+    if (NATIVE) NativeSession.start({
       min: settings.min, max: settings.max, delay: settings.delay, vib: settings.vib, snd: settings.snd,
       vol: settings.vol, hrmax: settings.hrmax, resting: settings.resting
     });
-    else startSession(asWalk);
+    else startSession();
     logStart();
     render();
   }
-  $('startWalk').addEventListener('click', () => begin(true));
-  $('startRun').addEventListener('click', () => begin(false));
+  $('startCardio').addEventListener('click', begin);
   $('session').addEventListener('click', () => {
     if (phase !== 'active') return;
     if (NATIVE){ NativeSession.end(); askRpe(logEnd()); }
@@ -5886,13 +5998,68 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   /* The second end screen (Maxime, 2026-12-18): the session's average time to reach and
      time to rest — the mean of the parts' toMax and recovery (the exercise log's mN and rN),
      over the parts that have one. A run with none shows "—". A walk has no parts: no screen. */
-  const avgOf = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
-    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  /* Where this run stands among the last 10 with exactly the same range low AND range high,
+     itself included (Maxime, 2026-12-22): one bpm apart is another run, never compared.
+     Top 1 is the best: the longest climb and the shortest rest; top 10 the shortest climb
+     and the longest rest. Each time has its own rank, and the run's own rank puts the two
+     together as climb ÷ rest. Under each rank, the average of the other runs. */
+  const COMPARE_RUNS = 10;
+  /* The rings moved on 2026-12-18 at 19:32 (#99): a climb now runs from the first sample at the
+     low to the end of the 4 s held at the high, a rest from there to the first sample at the
+     low. Before, both limits took the hold (from 2026-11-30, the end of the warm-up too, so
+     part 1 as well) or neither did (earlier): either way each climb was timed 4 s shorter than
+     now and each rest 4 s longer. Every run of that time had a 4 s alert delay. Put right here,
+     when comparing; what is stored stays as measured. */
+  const RINGS_MOVED = Date.parse('2026-12-18T18:32:44Z'), HOLD_SEC = 4;
+  const asNow = r => Date.parse(r.started) >= RINGS_MOVED ? r : Object.assign({}, r, {
+    reach: r.reach == null ? null : r.reach + HOLD_SEC,
+    rest: r.rest == null ? null : Math.max(0, r.rest - HOLD_SEC) });
   function showAverages(e){
     if (!e || e.activity === 'walk') return;
-    const d = e.partsDetail || [];
-    const reach = avgOf(d.map(p => p.toMax)), rest = avgOf(d.map(p => p.recovery));
-    $('avgParts').textContent = d.length;
+    const { reach, rest } = runAvgs(e);
+    const range = e.minBpm + '–' + e.maxBpm + ' bpm';
+    const before = e.limitsMoved ? [] : pastRuns.filter(r => r.id !== e.id && r.min === e.minBpm &&
+      r.max === e.maxBpm && Date.parse(r.started) < Date.parse(e.started)).slice(1 - COMPARE_RUNS).map(asNow);
+    // Higher is better in `score`; equal scores share the better rank.
+    const top = (score, me) => {
+      const mine = score(me), all = before.map(score).filter(v => v != null);
+      if (mine == null || !all.length) return '';
+      return 'Top ' + (1 + all.filter(v => v > mine).length) + ' of ' + (all.length + 1);
+    };
+    const versus = (rank, mine, past) => {
+      if (!rank) return '';
+      const p = Math.round(past), d = Math.round(mine) - p;
+      return rank + '\nbefore: ' + fmt(p) + '\n' + (d ? fmt(Math.abs(d)) + (d < 0 ? ' shorter' : ' longer') : 'same');
+    };
+    const me = { reach, rest };
+    $('avgTop').textContent = top(r => r.reach != null && r.rest > 0 ? r.reach / r.rest : null, me);
+    $('avgReachVs').textContent = versus(top(r => r.reach == null ? null : Math.round(r.reach), me),
+      reach, avgOf(before.map(r => r.reach)));
+    $('avgRestVs').textContent = versus(top(r => r.rest == null ? null : -Math.round(r.rest), me),
+      rest, avgOf(before.map(r => r.rest)));
+    // The average speed over the climbs, beside the ranks and outside them: the same time to
+    // reach at a higher speed is a harder run, which the times alone hide (Maxime, 2026-12-22).
+    const kmh = typeof e.reachKmh === 'number' ? e.reachKmh : null;
+    const pastKmh = avgOf(before.map(r => r.kmh));
+    $('avgKmh').textContent = kmh == null ? '—' : kmh.toFixed(1) + ' km/h';
+    if (kmh == null || pastKmh == null) $('avgKmhVs').textContent = '';
+    else {
+      const p = Math.round(pastKmh * 10), d = Math.round(kmh * 10) - p;
+      $('avgKmhVs').textContent = 'before: ' + (p / 10).toFixed(1) + ' km/h\n' +
+        (d ? (Math.abs(d) / 10).toFixed(1) + ' km/h ' + (d < 0 ? 'slower' : 'faster') : 'same');
+    }
+    // Never a silent screen (Maxime, 2026-12-28): the last run beside this one, or why not.
+    const day = r => new Date(r.started).toLocaleDateString('en-GB', {day: 'numeric', month: 'short'});
+    const t = v => v == null ? '—' : fmt(Math.round(v));
+    const last = before[before.length - 1];
+    const other = pastRuns.filter(r => r.id !== e.id && Date.parse(r.started) < Date.parse(e.started)).pop();
+    $('avgLast').textContent = last ? 'Last run (' + day(last) + '): reach ' + t(last.reach) + ', rest ' + t(last.rest) : '';
+    $('avgVs').textContent = e.limitsMoved ? 'Not compared: the range was changed during this run.'
+      : reach == null && rest == null ? 'Not compared: no climb reached ' + e.maxBpm + ' in this run.'
+      : !before.length ? 'Not compared: no earlier run at ' + range + (other ? ' (the last one was at ' + other.min + '–' + other.max + ').' : '.')
+      : 'Among your last ' + (before.length + 1) + ' runs at exactly ' + range +
+        '. Top 1: longest to reach, shortest to rest.';
+    $('avgParts').textContent = (e.partsDetail || []).length;
     $('avgReach').textContent = reach == null ? '—' : fmt(Math.round(reach));
     $('avgRest').textContent = rest == null ? '—' : fmt(Math.round(rest));
     $('avgDlg').showModal();
@@ -5912,6 +6079,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
 
   function bindNum(id, key, lo, hi){
     $(id).addEventListener('change', () => {
+      const lo0 = settings.min, hi0 = settings.max;
       let v = parseInt($(id).value, 10);
       if (isNaN(v)) v = settings[key];
       v = Math.min(hi, Math.max(lo, v));
@@ -5919,6 +6087,11 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       if (settings.min >= settings.max){
         if (key === 'min'){ settings.max = settings.min + 1; $('max').value = settings.max; }
         else { settings.min = settings.max - 1; $('min').value = settings.min; }
+      }
+      // Moved once the parts have begun: this run is no longer at one pair of limits.
+      if (phase === 'active' && stage !== 'warmup' && (settings.min !== lo0 || settings.max !== hi0)){
+        const e = sessLog.find(x => x.id === curSessionId);
+        if (e){ e.limitsMoved = true; saveLog(); }
       }
       outSince = null; alerting = false;
       saveSettings(); pushSettings();
@@ -6032,13 +6205,21 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     return hi - lo;
   }
 
+  /* Beats win over the reference (Maxime's strap, 2026-12-28, 19:16): touching the strap sent
+     the ECG to about 10000 µV, the reference kept that peak, and his normal 1400–1700 µV then
+     read as "ECG flat" while every beat was arriving. So a low ECG is contact lost only when no
+     plausible beat has come for BEAT_FRESH either. */
+  const BEAT_FRESH = 2 * HR_SILENT;   // seconds; a slow pulse leaves some packets without a beat
+  let lastBeatAt = 0;
+  const plausible = v => v >= 300 && v <= 2000;
+
   function ecgLost(){
     const p = ecgP2P();
     if (p === null) return false;
     // Track the strap's own on-skin amplitude, decaying slowly (~35 s half-life at the
     // 250 ms render tick) so the reference follows the wearer rather than one spike.
     ecgRef = Math.max(p, ecgRef * 0.995);
-    return ecgRef > ECG_FLOOR && p < ecgRef * 0.2;
+    return ecgRef > ECG_FLOOR && p < ecgRef * 0.2 && Date.now() - lastBeatAt > BEAT_FRESH * 1000;
   }
 
   // Posture from the gravity vector — the mean of the last half-second of
@@ -6100,6 +6281,9 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
         : 'no contact — no pulse (bit still set)';
       $('liveContact').textContent = contact + ' · flags 0x' + f.toString(16).padStart(2, '0');
       lastLiveHrAt = Date.now();
+      const on = bpm > 0 && (f & 6) !== 4;
+      if (on && rr.some(plausible)) lastBeatAt = lastLiveHrAt;
+      if (chk) chk.pk.push({t: lastLiveHrAt, on, rr});
       $('liveEnergy').textContent = energy === null ? 'not sent' : energy + ' kJ';
       $('liveRr').textContent = lastRr.length ? lastRr.join(' · ') : '—';
       $('liveRrN').textContent = rrCount;
@@ -6119,6 +6303,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
         if (v & 0x800000) v -= 0x1000000;
         ecgBuf.push(v);
       }
+      lastEcgAt = Date.now();
       if (ecgBuf.length > 780) ecgBuf = ecgBuf.slice(-780);   // keep 6 s at 130 Hz
       $('liveEcgV').textContent = ecgBuf[ecgBuf.length - 1] + ' µV';
       $('liveEcgTs').textContent = fmtTs(ts);
@@ -6132,6 +6317,141 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       $('liveAccTs').textContent = fmtTs(ts);
     }
   }
+
+  /* ---- Check the strap (Maxime, 2026-12-28) ----
+     "Is it working, or is it not tight enough?" in 30 seconds: still, then a deep breath,
+     then a gentle turn of the chest, because a loose strap reads well until the chest moves.
+     It judges the SIGNAL; how tight the strap is cannot be measured. Nothing is saved.
+
+     Where the limits come from:
+       - silence and the flat ECG are the page's own (HR_SILENT, ECG_FLOOR, 20 % of the
+         on-skin level, above);
+       - beats are sorted as the strap test does (FatigueCheckActivity.classifyRr: out of
+         300–2000 ms, or over 20 % off the last good one). Over his 96 recordings cut in
+         30 s windows, one early beat leaves out up to 3 intervals and is ordinary; 4 or more
+         happens in 1.5 % of the windows of the good recordings and 30 % of the poor ones.
+         Two out of range: 1 window in 330 of the good ones;
+       - the intervals always add up to the time recorded (99–101 %), so under 90 % beats are
+         missing;
+       - ECG_SWING has no recording behind it: at rest his ECG moved by under 10 % around its
+         level (2026-12-28), and three times the level is far outside that. */
+  const CHECK_STEPS = [[12, 'Stay still, breathe normally'], [8, 'Take a deep breath, in and out'],
+                       [10, 'Turn your chest gently, left and right']];
+  const CHECK_SEC = CHECK_STEPS.reduce((n, s) => n + s[0], 0);
+  const FIRST_BEAT_SEC = 10, ECG_SWING = 3, BATT_LOW = 20;
+  let chk = null, checking = 0, lastEcgAt = 0;      // checking: the run's number, 0 when none
+
+  function rrRejects(rr){
+    const ok = rr.filter(plausible).slice(0, 5).sort((a, b) => a - b);
+    let ref = ok.length ? ok[ok.length >> 1] : 0, run = 0, out = 0, jump = 0;
+    for (const v of rr){
+      if (!plausible(v)){ out++; continue; }
+      if (Math.abs(v - ref) > 0.2 * ref && run < 3){ jump++; run++; continue; }
+      ref = v; run = 0;
+    }
+    return {out, jump};
+  }
+
+  /* from / to: ms. pk: the heart-rate packets {t, on, rr}. ecg: {t, p2p} every 250 ms.
+     Returns {v: 'good' | 'unstable' | 'none', why: [...], note}; note is what the ECG adds. */
+  function strapVerdict({from, to, pk, ecg}){
+    const sec = (to - from) / 1000, on = pk.filter(p => p.on), why = [];
+    if (on.length < sec * 0.25) return {v: 'none', why: []};
+    const during = t => { const s = (t - from) / 1000;
+      return s < CHECK_STEPS[0][0] ? '' : s < CHECK_STEPS[0][0] + CHECK_STEPS[1][0] ? ' on the deep breath' : ' when your chest moved'; };
+    const mid = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+
+    let worst = 0, worstAt = 0, gaps = 0, prev = from;
+    for (const t of [...on.map(p => p.t), to]){
+      const g = (t - prev) / 1000;
+      if (g > HR_SILENT) gaps++;
+      if (g > worst){ worst = g; worstAt = prev; }
+      prev = t;
+    }
+    if (worst > 2 * HR_SILENT || gaps >= 3) why.push('The signal was cut' + during(worstAt) + ' (up to ' + worst.toFixed(1) + ' s).');
+    else if (pk.length - on.length >= 2) why.push('Skin contact was lost' + during(pk.find(p => !p.on).t) + '.');
+
+    // The first packet's intervals are beats from before the test: left out of the sum.
+    const rr = pk.flatMap(p => p.rr), {out, jump} = rrRejects(rr);
+    const span = on.length > 1 ? on[on.length - 1].t - on[0].t : 0;
+    const got = on.slice(1).reduce((n, p) => n + p.rr.reduce((a, b) => a + b, 0), 0);
+    if (out >= 2 || out + jump >= 4) why.push((out + jump) + ' of ' + rr.length + ' beats were off. Real extra beats can do this too.');
+    else if (span && got < span * 0.9) why.push('Some beats were missed.');
+
+    // The ECG explains, the beats decide: moving the strap makes it jump with no beat lost.
+    let note = '';
+    const still = mid(ecg.filter(e => e.t - from < CHECK_STEPS[0][0] * 1000).map(e => e.p2p));
+    if (still){
+      const bad = f => { const b = ecg.filter(f); return b.length >= 4 ? b[0] : null; };     // a second of it
+      const flat = bad(e => e.p2p < still * 0.2), swing = bad(e => e.p2p > still * ECG_SWING);
+      if (still < ECG_FLOOR) note = 'The ECG is very weak (' + Math.round(still) + ' µV).';
+      else if (why.length && flat) note = 'The ECG went flat' + during(flat.t) + '.';
+      else if (swing) note = 'The ECG jumped' + during(swing.t) + '.';
+      if (note && why.length) why.push(note);
+    }
+    return {v: why.length ? 'unstable' : 'good', why, note};
+  }
+
+  function strapShow(v, say, why, count = ''){
+    $('strapCard').hidden = false;
+    $('strapCard').dataset.v = v;
+    $('strapCount').textContent = count;
+    $('strapSay').textContent = say;
+    $('strapWhy').textContent = why || '';
+    const m = /(\d+)\s*%/.exec($('batt').textContent || ''), b = m ? +m[1] : null, el = $('strapBatt');
+    el.textContent = b === null || !isConnected() ? '' : b <= BATT_LOW ? '🪫 Strap battery low: ' + b + '% — change it soon (CR2025).' : 'Strap battery ' + b + '%';
+    el.classList.toggle('low', b !== null && b <= BATT_LOW);
+    $('strapBt').hidden = v !== 'bt';
+  }
+  function stopCheck(){
+    chk = null; checking = 0;
+    $('strapCard').hidden = true;
+    $('strapBtn').textContent = 'Check the strap — 30 s';
+  }
+  async function strapCheck(){
+    const me = checking = Date.now(), gone = () => checking !== me;
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    const end = (v, say, why) => { chk = null; checking = 0; strapShow(v, say, why); $('strapBtn').textContent = 'Check again — 30 s'; };
+    const noContact = 'Put the strap on the skin, just under the chest, with the electrodes wet.';
+    $('strapBtn').textContent = 'Stop';
+    if (!isConnected()){
+      if (window.NativeBLE && NativeBLE.btOn && await NativeBLE.btOn() === false){
+        if (!gone()) end('bt', 'Bluetooth is off', 'The phone cannot reach the strap without it.');
+        return;
+      }
+      if (gone()) return;
+      strapShow('', 'Looking for the strap…', '');
+      const ok = await ensureConnected({keep: true});
+      if (gone()) return;
+      if (!ok) return end('none', 'Strap not found', noContact + ' Then try again.');
+    }
+    ecgBuf = [];
+    chk = {pk: []};
+    if (!streamsOn){ streamsFailed = false; startStreams(); }
+    strapShow('', 'Waiting for the first beat…', '');
+    for (let i = 0; i < FIRST_BEAT_SEC * 4 && !chk.pk.some(p => p.on); i++){ await nap(250); if (gone()) return; }
+    if (!chk.pk.some(p => p.on)) return end('none', 'No contact', noContact);
+
+    const from = Date.now(), to = from + CHECK_SEC * 1000, ecg = [];
+    chk = {pk: []};
+    for (let now = from; now < to; now = Date.now()){
+      let s = (now - from) / 1000, step = 0;
+      while (s >= CHECK_STEPS[step][0]) s -= CHECK_STEPS[step++][0];
+      strapShow('', CHECK_STEPS[step][1], '', Math.ceil((to - now) / 1000));
+      const p2p = now - lastEcgAt < 1000 ? ecgP2P() : null;
+      if (p2p !== null) ecg.push({t: now, p2p});
+      await nap(250);
+      if (gone()) return;
+    }
+    const r = strapVerdict({from, to: Date.now(), pk: chk.pk, ecg});
+    if (r.v === 'none') return end('none', 'No contact', noContact);
+    const note = ecg.length ? '' : ' The ECG did not arrive, so this rests on the heartbeats alone.';
+    if (r.v === 'good') end('good', 'Good signal', 'The heartbeats came through, moving included.' + (r.note ? ' ' + r.note : '') + note);
+    else end('unstable', 'Unstable signal', 'Wet the electrodes, then tighten the strap a little. ' + r.why.join(' ') + note);
+  }
+  $('strapBtn').addEventListener('click', () => { if (checking) stopCheck(); else strapCheck(); });
+  $('strapBt').addEventListener('click', async () => { if (await NativeBLE.btEnable()) strapCheck(); });
+  $('liveTest').addEventListener('click', stopCheck);
 
   function drawScope(id, series, colors){
     const c = $(id), dpr = devicePixelRatio || 1;
@@ -6214,7 +6534,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
 
   async function startStreams(){
     if (streamsOn || streamsFailed) return;
-    if (!isConnected()){ $('liveNote').textContent = 'Sensor not connected — go back and tap 🫀 again.'; return; }
+    if (!isConnected()){ $('liveNote').textContent = 'Connecting the strap…'; return; }
     streamsOn = true;
     $('liveNote').textContent = '';
     if (window.NativeBLE){ if (NativeBLE.liveMode) NativeBLE.liveMode(true); return; }
@@ -6233,7 +6553,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   }
   document.addEventListener('visibilitychange', () => {
     // Streams are page-scoped: a hidden page must not keep 130 Hz flowing.
-    if (document.visibilityState === 'hidden') stopStreams();
+    if (document.visibilityState === 'hidden'){ if (chk || checking) stopCheck(); stopStreams(); }
     else if (liveOpen) startStreams();
   });
 
@@ -6255,11 +6575,12 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     const liveNow = h === '#live';
     $('livePage').classList.toggle('open', liveNow);
     if (liveNow && !liveOpen){
-      liveOpen = true; streamsFailed = false; lastLiveHrAt = 0; ecgRef = 0;
+      liveOpen = true; streamsFailed = false; lastLiveHrAt = 0; lastBeatAt = 0; ecgRef = 0;
       startStreams();
       requestAnimationFrame(liveDraw);
     } else if (!liveNow && liveOpen){
       liveOpen = false;
+      stopCheck();
       stopStreams();
       releaseIfIdle();                  // Live was the only thing using the strap
     }
@@ -6291,10 +6612,8 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   saveLog(); pushLog();
 })();
 
-/* The overlay's door: 🏃 opens zone alarm, 🫀 opens the Live page — but only with the strap
-   connected: Live without a sensor is an empty page, so the tap connects first (the H10
-   picker, or a wait while a dropped link is being found again) and opens Live once the
-   strap answers; if it never does, the page stays shut and a toast says why. ✕
+/* The overlay's door: 🏃 opens zone alarm, 🫀 opens the Live page and connects the strap
+   behind it; without a strap the page says so and its strap check gives the reason. ✕
    closes it — clearing the hash first so an open settings/live page closes through
    zone-alarm's own router (which also stops the 130 Hz streams). */
 (() => {
@@ -6308,7 +6627,13 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   };
   document.getElementById('livenav').onclick = async () => {
     const Z = window.ZoneConn;
-    if (!Z || await Z.ensure()) openLive();   // ensure() says why when it stays shut
+    // Open first, connect behind it: the strap check has to be reachable precisely when the
+    // strap does not answer (2026-12-28; until then the page stayed shut).
+    openLive();
+    if (!Z) return;
+    const ok = await Z.ensure({keep: true});
+    if (location.hash !== '#live'){ if (ok) Z.releaseUnused(); return; }
+    if (!ok && !Z.isConnected()) document.getElementById('liveNote').textContent = 'No strap connected. Check the strap tries again and says why.';
   };
   document.getElementById('zoneClose').onclick = () => {
     if (location.hash) location.hash = '';

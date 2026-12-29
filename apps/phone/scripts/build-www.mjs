@@ -4,7 +4,8 @@
  * may edit those files in place. This copies them into www/ and applies the two changes the
  * native shell needs, leaving the hosted PWA untouched.
  */
-import { mkdir, readFile, writeFile, copyFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, copyFile, rm } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -49,5 +50,22 @@ html = html.replace('<script>', '<script src="native-ble.js"></script>\n<script>
 
 await writeFile(join(WWW, 'index.html'), html);
 for (const a of ASSETS) await copyFile(join(ROOT, a), join(WWW, a));
+
+// The averages of the runs already on the Mac, for the end screen's comparison (addPastRuns in
+// index.html). Personal data: only ever in www/, which is not committed. No records, no file.
+const CARDIO = process.env.CARDIO_DIR || join(homedir(), 'Documents/Body/sources/self-monitoring/cardio-sessions');
+const mean = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
+  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+const runs = [];
+for (const f of (await readdir(CARDIO).catch(() => [])).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)))
+  for (const e of JSON.parse(await readFile(join(CARDIO, f), 'utf8')).sessions || []){
+    const d = e.partsDetail || [], reach = mean(d.map(p => p.toMax)), rest = mean(d.map(p => p.recovery));
+    if (e.activity === 'walk' || !e.ended || e.limitsMoved || (reach == null && rest == null)) continue;
+    runs.push({ id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach, rest,
+      kmh: typeof e.reachKmh === 'number' ? e.reachKmh : null });
+  }
+runs.sort((a, b) => Date.parse(a.started) - Date.parse(b.started));
+if (runs.length) await writeFile(join(WWW, 'run-history.json'), JSON.stringify({ upTo: runs.at(-1).id, runs }));
+console.log(runs.length + ' past runs bundled for the comparison');
 
 console.log(`www/ built — index.html + native-ble.js + ${ASSETS.length} assets`);

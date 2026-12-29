@@ -35,6 +35,7 @@ final class Ring {
   static final int ID_WAKE = 48;
   static final int ID_MELATONIN = 49;
   static final int ID_ANXIETY_CHECK = 50;
+  static final int ID_THROAT_CHECK = 51;
 
   private Ring(){}
 

@@ -50,14 +50,17 @@ public class FatigueCheckReceiver extends BroadcastReceiver {
 
   static void show(Context c, JSONObject k, long dueAt, boolean test){
     Intent full = FatigueCheckActivity.intent(c, k, dueAt, test);
-    PendingIntent fullPi = PendingIntent.getActivity(c, 3, full,
+    boolean throat = FatigueChecks.throatOnly(k);
+    int id = throat ? Ring.ID_THROAT_CHECK : NOTIF_ID;
+    full.putExtra(FatigueCheckActivity.EXTRA_NOTIF, id);        // the one its screen clears
+    PendingIntent fullPi = PendingIntent.getActivity(c, throat ? 4 : 3, full,
       PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     // The ring's notification: Ring keeps it non-ongoing (MIUI drops ongoing ones), alarm sound.
     Notification.Builder b = Ring.builder(c, CHANNEL, "Fatigue tracking");
-    b.setContentTitle(test ? "Fatigue check — test" : "Fatigue check")
+    b.setContentTitle(FatigueCheckActivity.title(throat) + (test ? " — test" : ""))
      .setContentText(FatigueChecks.label(k) + " — " + FatigueCheckActivity.stepsLine(k))
      .setContentIntent(fullPi)
      .setFullScreenIntent(fullPi, true);
-    Ring.post(c, NOTIF_ID, b);
+    Ring.post(c, id, b);
   }
 }

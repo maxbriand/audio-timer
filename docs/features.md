@@ -44,11 +44,15 @@ that saves the exact moment it stops.
 - **Fatigue tracking** (⚙ → Day, APK only): any number of checks a day, each a delay
   **after the last wake-up** or **before the next sleep time** (next alarm − sleep
   duration). A check is a real alarm clock — it rings over the lock screen, survives a
-  reboot — and runs up to three steps, always in this order, each with its own Skip:
+  reboot — and runs up to five steps, always in this order, each with its own Skip:
+  the **mouth or throat** (how dry on waking, 0–5; asked alone by the check made for
+  10 min after wake-up, 2026-12-29 — column `Dry mouth/throat +10min`),
   the **strap test** (the H10's heart rate from its first beat, five calm minutes, the last
   three recorded: average HR, and RMSSD over every beat-to-beat interval), the **PVT**
-  (done on the computer; the phone only asks when it is over), and the **fatigue question**
-  (1–10, 10 = maximum). One check is one entry in the log's ☀️ Day part, and one row on
+  (done on the computer; the phone only asks when it is over), the **fatigue question**
+  (1–10, 10 = maximum), and the **symptoms** — headache, dry eyes, tired or painful eyes,
+  each 0–5 on one screen; the midnight anxiety check asks them too. The first evening's
+  answers (2026-12-28) had eye pain and tired eyes apart, and keep those columns. One check is one entry in the log's ☀️ Day part, and one row on
   the server: `POST /fatigue`, filed in `fatigue-checks/` beside the night log, never in
   it. Each row carries `anchor` + `offsetMin` and the column suffix made from them
   (`+5min`, `-1h sleep`), so a results column is "what + when" — `HRV +5min`,

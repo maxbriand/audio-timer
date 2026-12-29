@@ -42,6 +42,7 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.UUID;
 
 /*
  * The anxiety check, from the ring to the row (see AnxietyCheck for the why of each rule).
@@ -53,7 +54,12 @@ import java.util.TimeZone;
  *      were answered), a line of his own. Each ticked item says "past" or "upcoming" (a
  *      worry about tomorrow's appointment counts as much as one about today's call); it is
  *      preset from the item's time, and a tap flips it.
- *   3. When the week's GAD-7 is due (AnxietyCheck.gadDue): its seven items, the validated
+ *   3. The symptoms — headache, dry eyes, tired or painful eyes, right now (SymptomQuestion,
+ *      the same screen as the fatigue checks'; Maxime, 2026-12-28). Asked even when the first
+ *      question was skipped. Its answer is NOT part of the anxiety row: it is filed as a
+ *      check record of its own (anchor "day", column "end of day"), so it reaches the app's
+ *      log, /fatigue and daily.csv by the road the other checks' symptoms take.
+ *   4. When the week's GAD-7 is due (AnxietyCheck.gadDue): its seven items, the validated
  *      French wording, each 0–3 over the last two weeks; the total 0–21 is the score.
  *
  * Every screen has its Skip. The calendar and the call log are read on the phone and their
@@ -120,6 +126,8 @@ public class AnxietyCheckActivity extends Activity {
   private boolean linksSkipped;
   private final int[] gad = {-1, -1, -1, -1, -1, -1, -1};
   private String gadStatus = "";                 // "", "done", "skipped"
+  private SymptomQuestion symptoms;              // on screen now
+  private JSONObject symptomResult;              // null until the symptoms screen was left
 
   @Override
   protected void onCreate(Bundle b){
@@ -269,7 +277,7 @@ public class AnxietyCheckActivity extends Activity {
       Button b = button(LEVELS[i], false, () -> { quiet(); level = v; afterQuestion(); });
       if (i == 0) ((LinearLayout.LayoutParams) b.getLayoutParams()).topMargin = dp(26);
     }
-    quietButton("Skip", () -> { quiet(); finishCheck(); });
+    quietButton("Skip", () -> { quiet(); showSymptoms(); });
   }
 
   private void afterQuestion(){
@@ -510,12 +518,46 @@ public class AnxietyCheckActivity extends Activity {
     return out;
   }
 
-  private void afterLinks(){
-    if (gadDue) showGad(0);
-    else finishCheck();
+  private void afterLinks(){ showSymptoms(); }
+
+  // ------------------------------------------------------------------ 3. the symptoms
+
+  private void showSymptoms(){
+    head("Symptoms · " + dayLabel(), "");
+    root.removeViewAt(root.getChildCount() - 1);     // the question brings its own title
+    symptoms = new SymptomQuestion(this);
+    symptoms.build(root, r -> {
+      symptoms = null;
+      symptomResult = r;
+      if (gadDue && level >= 0) showGad(0);          // a check whose first question was skipped ends here
+      else finishCheck();
+    });
   }
 
-  // ------------------------------------------------------------------ 3. the week's GAD-7
+  /* A check record like FatigueCheckActivity's, handed to the page's log and to the outbox
+     the same way. The day is the anxiety check's: the midnight ring belongs to the day it closes. */
+  private void fileSymptoms(){
+    if (symptoms != null) symptomResult = symptoms.result();     // closed on that screen: keep the taps
+    if (symptomResult == null) return;
+    try {
+      JSONObject r = new JSONObject();
+      r.put("id", UUID.randomUUID().toString());
+      r.put("checkId", "anxiety");
+      r.put("label", "End of day");
+      r.put("anchor", "day");
+      r.put("offsetMin", 0);
+      r.put("test", false);
+      r.put("dueAt", dueAt);
+      r.put("at", startedAt);
+      r.put("endedAt", System.currentTimeMillis());
+      r.put("localDay", day);
+      r.put("steps", new JSONObject().put("symptoms", symptomResult));
+      FatigueChecks.addResult(this, r);
+      FatigueCheckActivity.stageUpload(this, r);
+    } catch (Exception ignored){}
+  }
+
+  // ------------------------------------------------------------------ 4. the week's GAD-7
 
   private void showGad(final int i){
     head("GAD-7 · " + (i + 1) + " / " + GAD_ITEMS.length, GAD_ITEMS[i]);
@@ -560,6 +602,7 @@ public class AnxietyCheckActivity extends Activity {
       finish();
       return;
     }
+    fileSymptoms();
     try {
       long now = System.currentTimeMillis();
       JSONObject r = AnxietyCheck.row(this, dueAt, level < 0 ? "skipped" : "answered", startedAt);
@@ -600,7 +643,7 @@ public class AnxietyCheckActivity extends Activity {
     quietSound();
     ui.removeCallbacksAndMessages(null);
     // Closed half-way: keep the day's answer. A GAD-7 left unfinished stays due.
-    if (!saved && level >= 0){
+    if (!saved && (level >= 0 || symptoms != null)){
       if (links == null && otherField != null) links = collect();
       if (!"done".equals(gadStatus)) gadStatus = "";
       finishCheck();

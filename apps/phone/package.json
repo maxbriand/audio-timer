@@ -5,6 +5,7 @@
   "description": "Offline audio player with a custom sleep timer that saves the exact moment it stops.",
   "scripts": {
     "build": "node scripts/build-www.mjs",
+    "test": "node scripts/test-strap.mjs && node scripts/test-runs.mjs && node scripts/test-cardio.mjs",
     "sync": "npm run build && npx cap sync android",
     "apk": "npm run sync && node scripts/build-apk.mjs"
   },

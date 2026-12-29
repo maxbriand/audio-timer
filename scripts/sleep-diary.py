@@ -304,6 +304,11 @@ def load_phone():
 # (its light, its dose), ahead of the night of D, and a bedtime check sits on the day its
 # night is named after — even when it rings after midnight. Two real runs of one check
 # on one day: the first done value wins, like the first score after onset.
+# The symptoms step (2026-12-28) gives a column a symptom and a check, 0–5 each:
+# "Headache +1h", "Dry eyes +1h", "Tired or painful eyes +1h". The first evening's answers had
+# eye pain and tired eyes apart: they keep "Eye pain …" and "Tired eyes …", never merged. 0 is "nothing"; blank is "not answered".
+# The ones asked with the midnight anxiety check come as a check of their own, anchor "day",
+# whose columns end in "end of day".
 _fatigue_env = os.environ.get("AUDIO_TIMER_FATIGUE_DIR")
 FATIGUE_DIR = (Path(_fatigue_env).expanduser() if _fatigue_env
                else SRC.parent / "fatigue-checks")
@@ -311,9 +316,14 @@ FATIGUE_DIR = (Path(_fatigue_env).expanduser() if _fatigue_env
 # per level, and an eye question on the same kind of scale came with it (Maxime). An answer
 # says its scale ("scale": 5); one without is 1–10. The two scales never share a column:
 # the 1–10 answers stay in "Fatigue <when>" as history, the 0–5 ones fill "Fatigue05 <when>".
-FATIGUE_MEASURES = (("strap", "hr", "HR"), ("strap", "rmssd", "HRV"),
+# The mouth or throat (2026-12-29) is asked 10 min after the rise: "Dry mouth/throat +10min", 0–5,
+# how dry on waking. Its column is always there, empty until the first answer (Maxime).
+FATIGUE_MEASURES = (("throat", "score", "Dry mouth/throat"), ("strap", "hr", "HR"), ("strap", "rmssd", "HRV"),
                     ("pvt", "at", "PVT"), ("question", "score", "Fatigue"),
-                    ("question", "score", "Fatigue05"), ("eyes", "score", "Eyes"))
+                    ("question", "score", "Fatigue05"), ("eyes", "score", "Eyes"),
+                    ("symptoms", "headache", "Headache"), ("symptoms", "eyePain", "Eye pain"),
+                    ("symptoms", "dryEyes", "Dry eyes"), ("symptoms", "tiredEyes", "Tired eyes"),
+                    ("symptoms", "tiredPainfulEyes", "Tired or painful eyes"))
 
 
 def on_scale(what, st):
@@ -331,6 +341,7 @@ def check_day(r):
     a wake-anchored check goes with the day of its wake-up, a sleep-anchored one with the
     day its night is named after (the date 12 h before the bedtime, as for the nights).
     A "-1h30 sleep" check ringing at 00:24 on the 27th is the 26th's (Maxime, 2026-09-30).
+    A "day" check hangs on the clock: its day is the date 12 h before it, the anxiety check's rule.
     Falls back to the start time for a run with no due time, then to the phone's localDay."""
     try:
         due = int(r.get("dueAt") or 0)
@@ -339,7 +350,7 @@ def check_day(r):
         off = timedelta(minutes=int(r["offsetMin"]))
     except (KeyError, TypeError, ValueError, AttributeError):
         return r.get("localDay") or None
-    day = at + off - timedelta(hours=12) if r.get("anchor") == "sleep" else at - off
+    day = at + off - timedelta(hours=12) if r.get("anchor") in ("sleep", "day") else at - off
     return day.strftime("%Y-%m-%d")
 
 
@@ -363,6 +374,7 @@ def load_fatigue_checks():
         except (OSError, ValueError, AttributeError):
             continue
     checks, manual = {}, {}
+    checks["wake", 10] = {"when": "+10min", "values": {"Dry mouth/throat": {}}, "hours": []}
     for r in sorted(runs, key=lambda r: r.get("started") or ""):
         day = check_day(r)
         if r.get("test") or not isinstance(r.get("steps"), dict) or not day:
@@ -397,6 +409,11 @@ def load_fatigue_checks():
         for step, field, what in FATIGUE_MEASURES:
             st = r["steps"].get(step)
             if not isinstance(st, dict) or not on_scale(what, st):
+                continue
+            # The eyes were asked as two questions, then as one: an answer makes the columns
+            # of the questions it was asked, not empty ones for the others.
+            two = "eyePain" in st or "tiredEyes" in st
+            if (field in ("eyePain", "tiredEyes") and not two) or (field == "tiredPainfulEyes" and two):
                 continue
             cell = c["values"].setdefault(what, {})     # the step exists: so does its column
             v = st.get(field)
