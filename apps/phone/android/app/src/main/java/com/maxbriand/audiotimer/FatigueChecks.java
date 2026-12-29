@@ -18,9 +18,9 @@ import org.json.JSONObject;
  *   sleep  →  rings at the next bedtime − its delay              ("1 h before sleep"),
  *             bedtime being the next wake-up alarm − the sleep duration set in ⚙ → Sleep
  *
- * and each made of up to three steps, always in this order: the strap test (resting HR and
+ * and each made of up to five steps, always in this order: the mouth-or-throat question, the strap test (resting HR and
  * HRV), the PVT (done on the computer — the phone only asks when it is over), the fatigue
- * question. This replaces the single question that used to ring 45 minutes after the rise:
+ * question, the symptoms. This replaces the single question that used to ring 45 minutes after the rise:
  * that one is now simply the first check of the list, and can be edited like any other.
  *
  * The list lives in the page, which pushes it here with everything the two anchors need;
@@ -68,6 +68,42 @@ final class FatigueChecks {
       if (k != null && id != null && id.equals(k.optString("id"))) return k;
     }
     return null;
+  }
+
+  /* The symptoms step is on unless a check says otherwise: the checks made before it existed
+     (2026-12-28) were all meant to ask it, and must do so even if one rings between the
+     update and the next time the app is opened. */
+  static boolean symptoms(JSONObject k){ return k.optBoolean("symptoms", true); }
+
+  /* The throat step (Maxime, 2026-12-29) is on only where a check says so. A check that asks
+     nothing else is the throat check, 10 min after the rise: named for what it is, and rung
+     under an id of its own, so it and a fatigue check never cancel each other. */
+  static boolean throat(JSONObject k){ return k.optBoolean("throat", false); }
+
+  static boolean throatOnly(JSONObject k){
+    return throat(k) && !k.optBoolean("strap") && !k.optBoolean("pvt") && !k.optBoolean("question") && !symptoms(k);
+  }
+
+  /* The check he asked for, made once: 10 min after wake-up, how dry the mouth or throat was.
+     Made here as well as in the page, under the same id, so it rings on the first morning after
+     the update even if the app was never opened ("I'm up" on the wake-up ring comes through
+     rearm). Once the page has pushed its list, that list alone says whether the check exists. */
+  private static final String KEY_THROAT_MADE = "throatCheckMade";
+  static final String THROAT_ID = "throat-wake-10";      // the page uses the same one
+
+  private static void makeThroatCheck(Context c){
+    if (prefs(c).getBoolean(KEY_THROAT_MADE, false)) return;
+    JSONArray all = checks(c);
+    boolean has = all.length() >= MAX;
+    for (int i = 0; i < all.length(); i++){
+      JSONObject k = all.optJSONObject(i);
+      if (k != null && throat(k)) has = true;
+    }
+    try {
+      if (!has) all.put(new JSONObject().put("id", THROAT_ID).put("anchor", "wake").put("offsetMin", 10)
+        .put("throat", true).put("strap", false).put("pvt", false).put("question", false).put("symptoms", false));
+      prefs(c).edit().putString(KEY_CHECKS, all.toString()).putBoolean(KEY_THROAT_MADE, true).apply();
+    } catch (Exception ignored){}
   }
 
   static String strap(Context c){ return prefs(c).getString(KEY_STRAP, ""); }
@@ -120,6 +156,7 @@ final class FatigueChecks {
     SharedPreferences.Editor e = prefs(c).edit();
     try { e.putString(KEY_CHECKS, new JSONArray(checksJson == null ? "[]" : checksJson).toString()); }
     catch (Exception bad){ /* an unreadable list keeps the one already here */ }
+    e.putBoolean(KEY_THROAT_MADE, true);       // the page makes it itself, or he deleted it there
     // The page's log is the authority on the last rise (a wake-up entry can be deleted),
     // but 0 is "could not tell", never "there is none": a failed read must not cancel a
     // check that is counting down. A rise the page has not caught up with yet ("I'm up"
@@ -160,6 +197,7 @@ final class FatigueChecks {
   /* Cancel every slot, then arm each check whose moment is still ahead and which has not
      already rung for this anchor. Called from everywhere an anchor can move. */
   static void rearm(Context c){
+    makeThroatCheck(c);
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     if (am == null) return;
     for (int s = 0; s < MAX; s++) am.cancel(ring(c, s, null));

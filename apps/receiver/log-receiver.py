@@ -87,8 +87,11 @@ CARDIO_FIELDS = (
 # predates this route answers 400 to a body without "sessions" instead of filing them as
 # nights. One row per check run; `anchor` + `offsetMin` say when in the day it sits, and
 # `column` is that same fact as the suffix a results column is named with ("+5min",
-# "-1h sleep"): what was tracked comes from `steps` (strap: hr, rmssd · pvt · question:
-# score), so a column is "<what> <column>" — e.g. "HRV +5min", "Fatigue -1h sleep". Rows
+# "-1h sleep"; "end of day" for anchor "day", the symptoms asked with the midnight anxiety
+# check): what was tracked comes from `steps` (throat: score · strap: hr, rmssd · pvt · question:
+# score · symptoms: headache, dryEyes, tiredPainfulEyes, an absent key being unanswered; the
+# first ones, 2026-12-28, carry eyePain and tiredEyes instead of that last key),
+# so a column is "<what> <column>" — e.g. "HRV +5min", "Fatigue -1h sleep". Rows
 # with `test` true are runs of the Test button and belong in no column.
 _fatigue_env = os.environ.get("AUDIO_TIMER_FATIGUE_DIR")
 FATIGUE_ROOT = Path(_fatigue_env).expanduser() if _fatigue_env else ROOT.parent / "fatigue-checks"

@@ -20,8 +20,8 @@ import java.util.TimeZone;
 import java.util.UUID;
 
 /*
- * The fatigue check's questions: the screen's colours, the 0–5 question built into a screen
- * (fatigue, eyes), and the zero-length "fatigue" row the fatigue answer stages for the night
+ * The fatigue check's questions: the screen's colours, the 0–5 question built into a screen,
+ * and the zero-length "fatigue" row the fatigue answer stages for the night
  * log — the same shape the page's uploadBody() sends, so the receiver, the day files and the
  * diary read the morning score where they always did.
  *
@@ -49,8 +49,8 @@ final class FatigueQuestion {
       c.getResources().getDisplayMetrics()));
   }
 
-  /* The two scales a check asks on (Maxime, 2026-10-06): 0–5, each level a sentence, so a
-     score means the same thing every day. They replaced the bare 1–10 grid; an answer on them
+  /* The scale a check asks on (Maxime, 2026-10-06): 0–5, each level a sentence, so a
+     score means the same thing every day. It replaced the bare 1–10 grid; an answer on it
      is sent with its scale (5), so it is never read as a 1–10 score. */
   static final String[] FATIGUE_LEVELS = {
     "Full of energy",
@@ -59,14 +59,17 @@ final class FatigueQuestion {
     "Tired; I can still work but it takes effort or extra breaks",
     "Struggling to keep focus on anything",
     "Exhausted; I have to stop and lie down" };
-  static final String[] EYE_LEVELS = {
-    "Nothing",
-    "Aware of my eyes (dry, heavy), not uncomfortable",
-    "Uncomfortable, but it doesn't change what I do",
-    "I need extra eye breaks, but I can keep using screens",
-    "I have to cut screen time or switch to non-screen tasks",
-    "Painful; I have to stop screens and close my eyes" };
   static final int SCALE = 5;
+
+  /* The mouth or throat on waking (Maxime, 2026-12-29), 0–5 with a sentence a level like the rest:
+     the symptoms' first three, then what a dry mouth does instead of what tired eyes do. */
+  static final String[] THROAT_LEVELS = {
+    "Not dry",
+    "I notice it, not uncomfortable",
+    "Uncomfortable, but I can wait to drink",
+    "I need to drink, and that is enough",
+    "Still dry after drinking",
+    "Painful, hard to swallow" };
 
   /* The question: the title, the optional note first (so it is typed before the level is
      tapped — the tap answers), one row per level, a way out. Filled into `root`, so whoever

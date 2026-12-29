@@ -38,6 +38,18 @@ if (Capacitor.isNativePlatform()) {
 
     hasDevice() { return !!deviceId; },
 
+    // Bluetooth itself: a phone with it off used to read as "Polar H10 not found".
+    // btOn answers null when it cannot tell; btEnable shows Android's own request.
+    async btOn() {
+      try {
+        await BleClient.initialize({ androidNeverForLocation: true });
+        return await BleClient.isEnabled();
+      } catch (_) { return null; }
+    },
+    async btEnable() {
+      try { await BleClient.requestEnable(); return true; } catch (_) { return false; }
+    },
+
     forgetDevice() {
       deviceId = null;
       try { localStorage.removeItem(DEVICE_KEY); } catch (_) {}
@@ -85,7 +97,7 @@ if (Capacitor.isNativePlatform()) {
       ZoneService.addListener('state', cb);
     },
     // The settings go with the start (s: min, max, delay, hrmax, resting, vib, snd, vol).
-    start(walk, s) { ZoneService.session(Object.assign({}, s || {}, { start: true, walk: !!walk })).catch(() => {}); },
+    start(s) { ZoneService.session(Object.assign({}, s || {}, { start: true })).catch(() => {}); },
     end() { ZoneService.session({ start: false }).catch(() => {}); },
     // Cool down pressed (or taken back): the below-range alarm goes quiet and the next
     // drop under the range low opens the cool down instead of another part.

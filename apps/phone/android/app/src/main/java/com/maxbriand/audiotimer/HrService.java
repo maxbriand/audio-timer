@@ -204,13 +204,16 @@ public class HrService extends Service {
        Cool down pressed mid-climb ends the climb there: the part goes into its rest at the
        tap (`maxHit` false — no toMax, the high was never reached) and the rest runs until
        the low, like any other; only then does the cool down begin (Maxime, 2026-09-25).
-       A brisk walk (`walk`) is one session with no stages at all: no parts, no cool down —
-       its time, bands and peak only — it never alerts. */
+       Every session starts the same way (Maxime, 2026-12-29: one Cardio button, he kept
+       tapping the wrong one of two), and `maxSeen` says what it was: the range high reached
+       at least once, held for the alert delay like any limit, is a run; never reached, it was
+       a brisk walk. The page files it so. A brisk walk never rings (2026-09-26), so until
+       then nothing does: the low alarm and the low's ring both wait for `maxSeen`. */
     private int stage = ST_WARMUP;
     private long partStart, maxAt, partIn;
-    private boolean cool, maxHit, walk;
-    // Alerts stay silent until the heart rate has reached the min once —
-    // starting a session at rest must not trip the below-range alarm.
+    private boolean cool, maxHit, maxSeen;
+    private long maxSince;          // when the rate went to the high or over, 0 while under it
+    // The min reached once: the warm-up is over.
     private boolean reachedMin;
 
     /* Speed (Maxime, 2026-10-01): the GPS runs while the run screen is open (`gpsWanted`)
@@ -219,8 +222,8 @@ public class HrService extends Service {
        previous fix go to the stage in progress — the climbs (m) or the rests (r) — so each
        average is distance over time, over every climb or every rest of the run. A gap in
        the fixes (a tunnel, the phone losing the sky) is not credited to either: the average
-       covers the seconds the GPS actually saw, which the record keeps beside it. A brisk
-       walk has no stages, so its fixes all go to one average over the whole walk (w). */
+       covers the seconds the GPS actually saw, which the record keeps beside it. Every fix also
+       goes to one average over the whole session (w), from its start: a brisk walk's speed. */
     private LocationManager lm;
     private boolean gpsWanted, gpsOn;
     private long lastFixAt;          // elapsedRealtime of the last fix with a speed
@@ -319,7 +322,7 @@ public class HrService extends Service {
                 // went on with the default 170, and 158 bpm never opened a rest).
                 if (i.getBooleanExtra("start", false)){
                     if (i.hasExtra("max")) applySettings(i);
-                    startSession(i.getBooleanExtra("walk", false));
+                    startSession();
                 }
                 else endSession();
                 updateGps();
@@ -331,7 +334,6 @@ public class HrService extends Service {
             case ACTION_COOLDOWN:
                 if (phase != PHASE_ACTIVE || stage == ST_WARMUP || stage == ST_COOLDOWN) break;
                 cool = i.getBooleanExtra("on", false);
-                if (walk) { cool = false; break; }
                 if (cool) {
                     if ("low".equals(outDir)) { outSince = 0; outDir = null; alerting = false; alerts.cancel(); }
                     // Mid-climb: the climb stops here and the part's rest starts now.
@@ -524,10 +526,9 @@ public class HrService extends Service {
         ringVol = p.getInt("vol", ringVol);
     }
 
-    private void startSession(boolean asWalk) {
-        walk = asWalk;
+    private void startSession() {
         // The clock starts on the tap; the below-range alarm stays silent
-        // until the heart rate has reached the min once (reachedMin).
+        // until the heart rate has reached the max once (maxSeen).
         phase = PHASE_ACTIVE;
         startedAt = SystemClock.elapsedRealtime();
         heldSince = 0;
@@ -541,6 +542,8 @@ public class HrService extends Service {
         partIn = 0;
         cool = false;
         maxHit = false;
+        maxSeen = false;
+        maxSince = 0;
         boolean fresh = isFresh();
         reachedMin = fresh && hr >= min;
         // Already at the range low on the tap: there is no warm-up to count.
@@ -597,8 +600,8 @@ public class HrService extends Service {
         long gap = lastFixAt == 0 ? 0 : now - lastFixAt;
         if (gap > 0 && gap <= MAX_FIX_GAP_MS && phase == PHASE_ACTIVE) {
             double sec = gap / 1000.0;
-            if (walk) { wDist += v * sec; wSec += sec; }
-            else if (stage == ST_REACH) { mDist += v * sec; mSec += sec; }
+            wDist += v * sec; wSec += sec;
+            if (stage == ST_REACH) { mDist += v * sec; mSec += sec; }
             else if (stage == ST_REST) { rDist += v * sec; rSec += sec; }
         }
         lastFixAt = now;
@@ -606,7 +609,7 @@ public class HrService extends Service {
     }
 
     private void endSession() {
-        if (phase == PHASE_ACTIVE && !walk) closeStage(SystemClock.elapsedRealtime(), ST_NONE);
+        if (phase == PHASE_ACTIVE) closeStage(SystemClock.elapsedRealtime(), ST_NONE);
         phase = PHASE_DONE;
         endedAt = SystemClock.elapsedRealtime();
         outSince = 0; outDir = null; alerting = false;
@@ -675,6 +678,14 @@ public class HrService extends Service {
         return now - heldSince >= delaySec * 1000L;
     }
 
+    /** Has the range high been reached yet? The rule of `held`, whatever the stage: a climb
+     *  that goes on after Cool down was tapped counts too. */
+    private void watchMax(long now) {
+        if (hr < max) { maxSince = 0; return; }
+        if (maxSince == 0) maxSince = now;
+        if (now - maxSince >= delaySec * 1000L) maxSeen = true;
+    }
+
     /** The stage machine, one step at a time. */
     private void stepStages(long now) {
         if (stage == ST_WARMUP) {
@@ -691,7 +702,7 @@ public class HrService extends Service {
             // 2026-12-18 — the low was silent, so the end of a rest went unnoticed).
             if (hr <= min) {
                 heldSince = 0; closeStage(now, cool ? ST_COOLDOWN : ST_REACH);
-                alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS);
+                if (maxSeen) alerts.maxRing(vibOn, sndOn, ringVol, Alerts.RING_MS);
             }
         }
     }
@@ -731,14 +742,13 @@ public class HrService extends Service {
         }
         if (hr > peak) peak = hr;
         if (hr >= min) reachedMin = true;
+        watchMax(now);
 
         String out = hr < min ? "low" : hr > max ? "high" : null;
-        // The below-range alarm arms only once the min has been reached —
-        // before that, being low is just the warm-up.
+        // The below-range alarm arms only once the max has been reached: until then the
+        // session may be a brisk walk, which never alerts (Maxime, 2026-09-26 and 12-29).
         // ...and once Cool down is pressed it is off for good.
-        if ("low".equals(out) && (!reachedMin || cool)) out = null;
-        // A brisk walk never alerts, whatever the ring and vibrate settings (Maxime, 2026-09-26).
-        if (walk) out = null;
+        if ("low".equals(out) && (!maxSeen || cool)) out = null;
         if (out == null) {
             outSince = 0; outDir = null; alerting = false;
         } else {
@@ -755,7 +765,7 @@ public class HrService extends Service {
         int bi = bandIndex();
         if (bi >= 0) tBand[bi] += dt;
 
-        if (!walk) stepStages(now);
+        stepStages(now);
     }
 
     // -------------------------------------------------------------------- BLE
@@ -952,7 +962,7 @@ public class HrService extends Service {
             s.put("rest", live && stage == ST_REST ? (now - maxAt) / 1000.0 : 0);
             s.put("stage", stage >= 0 ? STAGE_NAMES[stage] : "warmup");
             s.put("cool", cool);
-            s.put("walk", walk);
+            s.put("maxSeen", maxSeen);
             s.put("reachedMin", reachedMin);
             s.put("out", outDir == null ? JSONObject.NULL : outDir);
             s.put("outFor", outSince == 0 ? 0 : (now - outSince) / 1000.0);
@@ -1022,7 +1032,7 @@ public class HrService extends Service {
         else if (!connected) text = wantConnected ? "Reconnecting to the strap…" : "Watching your heart rate";
         else if (!isFresh()) text = "Waiting for signal…";
         else if (phase != PHASE_ACTIVE) text = hr + " bpm · no session running";
-        else if (!reachedMin && hr < min) text = hr + " bpm · warm-up — alerts arm at " + min;
+        else if (!reachedMin && hr < min) text = hr + " bpm · warm-up — no alert before " + max;
         else if (stage == ST_COOLDOWN) text = hr + " bpm · cool down";
         else if (outDir == null) text = hr + " bpm · part " + (numbered() + 1)
             + (stage == ST_REST ? " · rest down to " + min + (cool ? ", then cool down" : "") : " · reach " + max);

@@ -1,5 +1,9 @@
 - the page should have the same top bar as the other page
-- First screen should display 2 buttons: "Brisk walk" and "Run", nothing more.
-	- when I click on one of the button that should display the strap polar h10 connection before starting the run or walk.
+- First screen should display 1 button: "Cardio", nothing more (2026-12-29; before, 2 buttons: "Brisk walk" and "Run").
+	- when I click on the button that should display the strap polar h10 connection before starting the session.
+	- Every session starts like a run. The range high reached at least once (held for the alert delay) = Run. Never reached = Brisk walk.
+	- No alarm before the range high has been reached a first time, so a brisk walk never rings. After that, the alarms of a run.
+	- A brisk walk is saved as before: time, zones, peak, one average speed, no parts and no cool down.
+- End screen: shows "Brisk walk" or "Run"; one tap on the other one corrects it.
 - Settings: the settings of the running should be on a specific page of the app settings. Not on a different settings page.
 	- When the cool down button is played, that should not move the user straight from r5 to cooldown. That should just let the user move to cooldown phase when it reached the min of range. Until that the user be still in r5.

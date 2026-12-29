@@ -70,12 +70,12 @@ public class ArmedAlarmsPlugin extends Plugin {
       if (at == 0){
         JSObject w = new JSObject();
         w.put("kind", "fatigue");
-        w.put("title", "🩺 Fatigue check — " + FatigueChecks.label(k));
+        w.put("title", "🩺 " + FatigueCheckActivity.title(FatigueChecks.throatOnly(k)) + " — " + FatigueChecks.label(k));
         w.put("why", FatigueChecks.waitingFor(c, k));
         waiting.put(w);
         continue;
       }
-      alarms.put(alarm(c, "fatigue", "🩺 Fatigue check — " + FatigueChecks.label(k), at,
+      alarms.put(alarm(c, "fatigue", "🩺 " + FatigueCheckActivity.title(FatigueChecks.throatOnly(k)) + " — " + FatigueChecks.label(k), at,
         FatigueChecks.intentAlive(c, i), FatigueCheckReceiver.CHANNEL, true, now));
     }
 

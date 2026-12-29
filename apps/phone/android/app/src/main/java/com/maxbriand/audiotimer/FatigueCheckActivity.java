@@ -70,9 +70,12 @@ import java.util.UUID;
  *   2. PVT — done on the computer; the phone only waits to be told it is over.
  *   3. The fatigue question — FatigueQuestion's, and staged for the server exactly as it
  *      always was, so the sleep diary keeps reading its morning score where it did.
- *   4. Eyes — the same kind of question about eye fatigue (Maxime, 2026-10-06). Both are
- *      0–5 scales with a sentence per level (FatigueQuestion.FATIGUE_LEVELS / EYE_LEVELS),
- *      recorded with their scale.
+ *      A 0–5 scale with a sentence per level, recorded with its scale.
+ *   4. Symptoms — headache, dry eyes, tired or painful eyes, on one screen (SymptomQuestion;
+ *      Maxime, 2026-12-28). It took the place of the single "Eyes" question of 2026-10-06.
+ *
+ *   0. Throat — how dry the mouth or throat was on waking, 0–5 (Maxime, 2026-12-29); asked by the check that
+ *      rings 10 min after the rise, before anything else when a check asks more.
  *
  * The whole check is ONE record, handed to FatigueChecks for the page to file in its log.
  * A run started from ⚙'s Test button is the same run, but its record is marked as a test
@@ -106,8 +109,10 @@ import java.util.UUID;
 public class FatigueCheckActivity extends Activity {
   static final String EXTRA_CHECK_ID = "checkId";
   private static final String EXTRA_LABEL = "label", EXTRA_STRAP = "strap", EXTRA_PVT = "pvt",
-    EXTRA_QUESTION = "question", EXTRA_EYES = "eyes", EXTRA_TEST = "test", EXTRA_DUE = "dueAt",
-    EXTRA_DAY = "localDay", EXTRA_ANCHOR = "anchor", EXTRA_OFFSET = "offsetMin", EXTRA_MANUAL = "manual";
+    EXTRA_QUESTION = "question", EXTRA_SYMPTOMS = "symptoms", EXTRA_TEST = "test", EXTRA_DUE = "dueAt",
+    EXTRA_DAY = "localDay", EXTRA_ANCHOR = "anchor", EXTRA_OFFSET = "offsetMin", EXTRA_MANUAL = "manual",
+    EXTRA_THROAT = "throat";
+  static final String EXTRA_NOTIF = "notifId";      // the ring's notification id
 
   /** The heart page's HR / HRV test: the strap test alone, started now, no ring. */
   static Intent manualIntent(Context c){
@@ -143,7 +148,8 @@ public class FatigueCheckActivity extends Activity {
       .putExtra(EXTRA_STRAP, k.optBoolean("strap"))
       .putExtra(EXTRA_PVT, k.optBoolean("pvt"))
       .putExtra(EXTRA_QUESTION, k.optBoolean("question"))
-      .putExtra(EXTRA_EYES, k.optBoolean("eyes"))
+      .putExtra(EXTRA_SYMPTOMS, FatigueChecks.symptoms(k))
+      .putExtra(EXTRA_THROAT, FatigueChecks.throat(k))
       .putExtra(EXTRA_TEST, test)
       .putExtra(EXTRA_DUE, dueAt)
       .putExtra(EXTRA_DAY, dayOf(wake, Math.max(0, k.optInt("offsetMin", 0)), dueAt));
@@ -159,12 +165,15 @@ public class FatigueCheckActivity extends Activity {
     return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(anchor));
   }
 
+  static String title(boolean throatOnly){ return throatOnly ? "Dry mouth check" : "Fatigue check"; }
+
   static String stepsLine(JSONObject k){
     ArrayList<String> s = new ArrayList<>();
+    if (FatigueChecks.throat(k)) s.add("dry mouth or throat");
     if (k.optBoolean("strap")) s.add("strap test");
     if (k.optBoolean("pvt")) s.add("PVT");
     if (k.optBoolean("question")) s.add("fatigue question");
-    if (k.optBoolean("eyes")) s.add("eyes");
+    if (FatigueChecks.symptoms(k)) s.add("symptoms");
     return s.isEmpty() ? "no step" : android.text.TextUtils.join(" · ", s);
   }
 
@@ -190,7 +199,7 @@ public class FatigueCheckActivity extends Activity {
   private LinearLayout root;
 
   private final ArrayList<String> steps = new ArrayList<>();
-  private int index = -1;
+  private int index = -1, notifId = FatigueCheckReceiver.NOTIF_ID;   // notifId: this ring's, not a later one's
   private boolean test, saved, manual;
   // The manual test's results this sitting, newest last: "HH:MM — HR bpm · HRV ms".
   private final ArrayList<String> sitting = new ArrayList<>();
@@ -258,6 +267,7 @@ public class FatigueCheckActivity extends Activity {
   private static final long SCAN_MS = 15000L;
   private static final ParcelUuid HR_UUID = ParcelUuid.fromString("0000180d-0000-1000-8000-00805f9b34fb");
   private long pvtShownAt;
+  private SymptomQuestion symptoms;   // on screen now: its taps are kept if the check is closed
 
   @Override
   protected void onCreate(Bundle b){
@@ -276,15 +286,17 @@ public class FatigueCheckActivity extends Activity {
     // A bring-back that arrived after the check was gone carries no check: nothing to show.
     if (in.getStringExtra(EXTRA_CHECK_ID) == null){ saved = true; finish(); return; }
     live = this;
+    notifId = in.getIntExtra(EXTRA_NOTIF, FatigueCheckReceiver.NOTIF_ID);
     test = in.getBooleanExtra(EXTRA_TEST, false);
     manual = in.getBooleanExtra(EXTRA_MANUAL, false);
     label = in.getStringExtra(EXTRA_LABEL);
     day = in.getStringExtra(EXTRA_DAY);
     anchor = in.getStringExtra(EXTRA_ANCHOR);
+    if (in.getBooleanExtra(EXTRA_THROAT, false)) steps.add("throat");
     if (in.getBooleanExtra(EXTRA_STRAP, false)) steps.add("strap");
     if (in.getBooleanExtra(EXTRA_PVT, false)) steps.add("pvt");
     if (in.getBooleanExtra(EXTRA_QUESTION, false)) steps.add("question");
-    if (in.getBooleanExtra(EXTRA_EYES, false)) steps.add("eyes");
+    if (in.getBooleanExtra(EXTRA_SYMPTOMS, false)) steps.add("symptoms");
     startedAt = System.currentTimeMillis();
     try {
       record.put("id", UUID.randomUUID().toString());
@@ -315,6 +327,19 @@ public class FatigueCheckActivity extends Activity {
     if (manual){ index = 0; showStrap(); return; }   // started by hand: no ring, straight in
     showIntro();
     ring();
+  }
+
+  /* Another check rings while this one still does, never answered: one screen for both
+     (singleInstance), so the new ring would be lost behind the old. The old one is filed as
+     skipped and the new one takes the screen. A check under way is left alone, as before. */
+  @Override
+  protected void onNewIntent(Intent in){
+    super.onNewIntent(in);
+    if (in.getStringExtra(EXTRA_CHECK_ID) == null || saved || manual || index >= 0) return;
+    if (in.getLongExtra(EXTRA_DUE, 0) == record.optLong("dueAt")) return;    // its own ring, tapped
+    save();
+    setIntent(in);
+    recreate();
   }
 
   // ------------------------------------------------------------------ widgets
@@ -442,7 +467,7 @@ public class FatigueCheckActivity extends Activity {
 
   private void showIntro(){
     root.removeAllViews();
-    add(text(test ? "Fatigue check — test" : "Fatigue check", 28, TEXT, true), 0);
+    add(text(title(throatOnly()) + (test ? " — test" : ""), 28, TEXT, true), 0);
     add(text(label == null || label.isEmpty() ? "" : label, 16, ACCENT, false), 8);
     StringBuilder sb = new StringBuilder();
     for (int i = 0; i < steps.size(); i++)
@@ -452,10 +477,13 @@ public class FatigueCheckActivity extends Activity {
     button("Skip the whole check", false, () -> { quiet(); finishCheck(); });
   }
 
+  private boolean throatOnly(){ return steps.size() == 1 && "throat".equals(steps.get(0)); }
+
   private static String stepName(String s){
-    return "strap".equals(s) ? "Strap test — 5 calm minutes"
+    return "throat".equals(s) ? "Dry mouth or throat on waking — 0 to 5"
+         : "strap".equals(s) ? "Strap test — 5 calm minutes"
          : "pvt".equals(s) ? "PVT — on the computer"
-         : "eyes".equals(s) ? "Eyes — 0 to 5"
+         : "symptoms".equals(s) ? "Symptoms — head and eyes"
          : "Fatigue question — 0 to 5";
   }
 
@@ -488,7 +516,7 @@ public class FatigueCheckActivity extends Activity {
     }
     if (vibrator != null){ vibrator.cancel(); vibrator = null; }
     NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-    nm.cancel(FatigueCheckReceiver.NOTIF_ID);
+    nm.cancel(notifId);
   }
 
   /** One short buzz: the record started, the record ended — eyes can stay shut. */
@@ -506,9 +534,10 @@ public class FatigueCheckActivity extends Activity {
     index++;
     if (index >= steps.size()){ finishCheck(); return; }
     String s = steps.get(index);
-    if ("strap".equals(s)) showStrap();
+    if ("throat".equals(s)) showThroat();
+    else if ("strap".equals(s)) showStrap();
     else if ("pvt".equals(s)) showPvt();
-    else if ("eyes".equals(s)) showEyes();
+    else if ("symptoms".equals(s)) showSymptoms();
     else showQuestion();
   }
 
@@ -1088,7 +1117,7 @@ public class FatigueCheckActivity extends Activity {
       steps.put("strap", strap);
       rec.put("steps", steps);
       FatigueChecks.addResult(this, rec);
-      stageUpload(rec);
+      stageUpload(this, rec);
     } catch (Exception ignored){}
     sitting.add(new SimpleDateFormat("HH:mm", Locale.US).format(new Date(at)) + " — "
       + strap.optDouble("hr") + " bpm · " + strap.optDouble("rmssd") + " ms" + (poor ? " (unreliable)" : "")
@@ -1195,21 +1224,29 @@ public class FatigueCheckActivity extends Activity {
       });
   }
 
-  // ---- 4. eyes
+  // ---- 4. symptoms
 
-  private void showEyes(){
+  private void showSymptoms(){
     head("");                        // the question brings its own title
     root.removeViewAt(root.getChildCount() - 1);
-    FatigueQuestion.buildQuestion(this, root, "How are your eyes?",
-      (label == null || label.isEmpty() ? "" : label + " — ") + "0 to 5.", FatigueQuestion.EYE_LEVELS,
-      "A note about your eyes (optional)", "Skip the eyes", new FatigueQuestion.Answer(){
+    symptoms = new SymptomQuestion(this);
+    symptoms.build(root, r -> { symptoms = null; put("symptoms", r); next(); });
+  }
+
+  // ---- the mouth or throat, on waking
+
+  private void showThroat(){
+    head("");                        // the question brings its own title
+    root.removeViewAt(root.getChildCount() - 1);
+    FatigueQuestion.buildQuestion(this, root, "How dry was your mouth or throat when you woke up?",
+      (label == null || label.isEmpty() ? "" : label + " — ") + "0 to 5.", FatigueQuestion.THROAT_LEVELS,
+      "A note (optional)", "Skip the question", new FatigueQuestion.Answer(){
         @Override public void onScore(int score, String note){
           JSONObject r = status("done");
           try { r.put("score", score); r.put("scale", FatigueQuestion.SCALE); r.put("note", note); r.put("at", System.currentTimeMillis()); } catch (Exception ignored){}
-          put("eyes", r);
-          next();
+          put("throat", r); next();
         }
-        @Override public void onSkip(){ put("eyes", status("skipped")); next(); }
+        @Override public void onSkip(){ put("throat", status("skipped")); next(); }
       });
   }
 
@@ -1219,8 +1256,8 @@ public class FatigueCheckActivity extends Activity {
      for hours, and the check must still reach the server on time. The same row the page
      sends (pushFatigueLog) — the page stages it again when it collects it, same id, same file.
      A test never leaves the phone. */
-  private void stageUpload(JSONObject r){
-    if (r.optBoolean("test") || Outbox.url(this).isEmpty()) return;
+  static void stageUpload(Context c, JSONObject r){
+    if (r.optBoolean("test") || Outbox.url(c).isEmpty()) return;
     try {
       long at = r.optLong("at"), ended = r.optLong("endedAt", at);
       JSONObject row = new JSONObject();
@@ -1236,9 +1273,9 @@ public class FatigueCheckActivity extends Activity {
       row.put("test", false);
       row.put("dueAt", r.optLong("dueAt"));
       row.put("steps", r.optJSONObject("steps"));
-      Outbox.put(this, row.optString("id"), row.toString(), "fatigue", "checks", "audio-timer",
+      Outbox.put(c, row.optString("id"), row.toString(), "fatigue", "checks", "audio-timer",
                  ended + Outbox.HOLD_MS);
-      UploadWorker.scheduleDue(this);
+      UploadWorker.scheduleDue(c);
     } catch (Exception ignored){}                        // the page stages it when it collects it
   }
 
@@ -1248,9 +1285,11 @@ public class FatigueCheckActivity extends Activity {
     return f.format(new Date(ms));
   }
 
-  /* The page's fcColumn(): "+5min", "+1h", "+1h30", "-1h30 sleep". */
+  /* The page's fcColumn(): "+5min", "+1h", "+1h30", "-1h30 sleep", "end of day" (the symptoms
+     asked with the daily anxiety check, which hangs on the clock). */
   static String column(String anchor, int offsetMin){
     if ("manual".equals(anchor)) return "manual_test";
+    if ("day".equals(anchor)) return "end of day";
     int m = Math.max(0, offsetMin);
     boolean sleep = "sleep".equals(anchor);
     String d = m < 60 ? m + "min" : (m / 60) + "h" + (m % 60 != 0 ? String.format(Locale.US, "%02d", m % 60) : "");
@@ -1261,18 +1300,23 @@ public class FatigueCheckActivity extends Activity {
      check skipped from the ring, or the screen closed half-way — reads "skipped". */
   private void finishCheck(){
     if (saved) return;
+    save();
+    finish();
+  }
+
+  private void save(){
     saved = true;
     endStrap();
-    if (manual){ finish(); return; }       // each result was saved as it came
+    if (manual) return;                    // each result was saved as it came
     try {
+      if (symptoms != null) results.put("symptoms", symptoms.result());
       for (String s : steps) if (!results.has(s)) results.put(s, status("skipped"));
       record.put("steps", results);
       record.put("endedAt", System.currentTimeMillis());
       FatigueChecks.addResult(this, record);
-      stageUpload(record);
-      Toast.makeText(this, "Fatigue check saved — it is in the app's log.", Toast.LENGTH_SHORT).show();
+      stageUpload(this, record);
+      Toast.makeText(this, title(throatOnly()) + " saved — it is in the app's log.", Toast.LENGTH_SHORT).show();
     } catch (Exception ignored){}
-    finish();
   }
 
   @Override

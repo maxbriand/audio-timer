@@ -188,8 +188,7 @@ public class ZoneServicePlugin extends Plugin {
         boolean start = Boolean.TRUE.equals(call.getBoolean("start", false));
         Intent i = new Intent(getContext(), HrService.class)
             .setAction(HrService.ACTION_SESSION)
-            .putExtra("start", start)
-            .putExtra("walk", Boolean.TRUE.equals(call.getBoolean("walk", false)));
+            .putExtra("start", start);
         // The settings ride with the start, so the session cannot begin on stale limits.
         if (start && call.getInt("max") != null) {
             i.putExtra("min", call.getInt("min", 110)).putExtra("max", call.getInt("max", 170))
