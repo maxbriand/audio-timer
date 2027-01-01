@@ -56,16 +56,17 @@ for (const a of ASSETS) await copyFile(join(ROOT, a), join(WWW, a));
 const CARDIO = process.env.CARDIO_DIR || join(homedir(), 'Documents/Body/sources/self-monitoring/cardio-sessions');
 const mean = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
-const runs = [];
+const runs = [], FIRST = 5;
 for (const f of (await readdir(CARDIO).catch(() => [])).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)))
   for (const e of JSON.parse(await readFile(join(CARDIO, f), 'utf8')).sessions || []){
-    const d = e.partsDetail || [], reach = mean(d.map(p => p.toMax)), rest = mean(d.map(p => p.recovery));
-    if (e.activity === 'walk' || !e.ended || e.limitsMoved || (reach == null && rest == null)) continue;
-    runs.push({ id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach, rest,
+    // As runAvgs in index.html: the first FIRST parts only, and no row for a shorter run.
+    const all = e.partsDetail || [], d = all.slice(0, FIRST), reach = mean(d.map(p => p.toMax)), rest = mean(d.map(p => p.recovery));
+    if (e.activity === 'walk' || !e.ended || e.limitsMoved || all.length < FIRST || (reach == null && rest == null)) continue;
+    runs.push({ id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach, rest, first: FIRST,
       kmh: typeof e.reachKmh === 'number' ? e.reachKmh : null });
   }
 runs.sort((a, b) => Date.parse(a.started) - Date.parse(b.started));
-if (runs.length) await writeFile(join(WWW, 'run-history.json'), JSON.stringify({ upTo: runs.at(-1).id, runs }));
+if (runs.length) await writeFile(join(WWW, 'run-history.json'), JSON.stringify({ upTo: runs.at(-1).id, first: FIRST, runs }));
 console.log(runs.length + ' past runs bundled for the comparison');
 
 console.log(`www/ built — index.html + native-ble.js + ${ASSETS.length} assets`);
