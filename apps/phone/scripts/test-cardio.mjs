@@ -10,6 +10,7 @@ const part = [...to(110, 162, 90), ...to(162, 109, 120, 1.1)];
 const S = {
   walk: [...to(80, 112, 120, 1.3), ...Array(20).fill([...at(113, 12), ...at(106, 25)]).flat(), ...to(106, 95, 60, 1.5)],
   run: [...to(80, 110, 60), ...part, ...part.slice(0, 150), 'cool', ...part.slice(150), ...at(100, 60)],
+  run5: [...to(80, 110, 60), ...Array(5).fill(part).flat(), 'cool', ...at(100, 60)],
   runLow: [...to(80, 110, 60), ...part, ...at(105, 20)],
   runHigh: [...to(80, 160, 60), ...at(166, 30)],
   under: [...to(80, 159, 100), ...at(159, 300), ...to(159, 90, 100)],
@@ -48,9 +49,11 @@ e = kind('early', { picks: ['run'] });
 ok('…one tap makes it a run, with its part and its speed', e.activity === 'run' && e.parts === 1 && e.partsDetail[0].toMax === null && e.reachKmh > 0 && !('walkKmh' in e), e);
 ok('…and back again leaves the walk as it was', (a => JSON.stringify({ ...a, id: 0, started: 0, ended: 0 }))(kind('early', { picks: ['run', 'walk'] })) ===
   (a => JSON.stringify({ ...a, id: 0, started: 0, ended: 0 }))(kind('early')));
-let p = page(R.run.state, { picks: ['walk'] });
+let p = page(R.run5.state, { picks: ['walk'] });
 ok('a run put right as a walk (false spike): a walk record, out of the runs compared', p.entry.activity === 'walk' && p.entry.walkKmh > 0 && !('parts' in p.entry) && !p.past.length, p);
-ok('…a run left alone is in the runs compared', page(R.run.state).past.length === 1);
+p = page(R.run5.state);
+ok('…a run of 5 parts left alone is in the runs compared, over its first 5', p.entry.parts === 5 && p.past.length === 1 && p.past[0].first === 5, p);
+ok('…a run of fewer than 5 parts is not', page(R.run.state).past.length === 0);
 ok('limits moved mid-run: kept on the run, never on a walk', page(R.run.state, { limitsMoved: true }).entry.limitsMoved === true && !('limitsMoved' in page(R.walk.state, { limitsMoved: true }).entry));
 ok('Cool down before the high was reached: silent, a walk', !R.coolEarly.rings.length && kind('coolEarly').activity === 'walk', R.coolEarly.rings);
 ok('…the high reached after it: a run', kind('coolThenMax').activity === 'run', R.coolThenMax);

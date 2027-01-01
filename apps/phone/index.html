@@ -1212,12 +1212,12 @@
   </div>
 </dialog>
 
-<!-- Shown right after the effort screen, for a run: the averages over its parts, as the
+<!-- Shown right after the effort screen, for a run: the averages over its first five parts, as the
      exercise log's mN (time to reach) and rN (time to rest) columns hold them. -->
 <dialog id="avgDlg" aria-labelledby="avgTitle" aria-describedby="avgHint">
   <h2 id="avgTitle">This run's averages</h2>
   <p id="avgTop"></p>
-  <p id="avgHint">Over the <b id="avgParts">0</b> parts: the climb to the range high, then
+  <p id="avgHint">Over the first 5 of the <b id="avgParts">0</b> parts: the climb to the range high, then
     the rest back down.</p>
   <div id="avgGrid">
     <div><em>time to reach</em><b id="avgReach">—</b><span id="avgReachVs"></span></div>
@@ -4988,8 +4988,15 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
      parts were not all run between the same two numbers. */
   const avgOf = xs => { xs = xs.filter(v => typeof v === 'number' && isFinite(v));
     return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null; };
+  /* Over the first RUN_PARTS parts only, and none for a shorter run (Maxime, 2027-01-01): the
+     later parts are run tired, so a long run and a short one are compared on the same five.
+     A row says so with `first`; one without it holds averages over every part and is not
+     compared. */
+  const RUN_PARTS = 5;
   const runAvgs = e => { const d = e.partsDetail || [];
-    return { reach: avgOf(d.map(p => p.toMax)), rest: avgOf(d.map(p => p.recovery)) }; };
+    if (d.length < RUN_PARTS) return { reach: null, rest: null };
+    const f = d.slice(0, RUN_PARTS);
+    return { reach: avgOf(f.map(p => p.toMax)), rest: avgOf(f.map(p => p.recovery)) }; };
   const RUN_AVGS_KEEP = 300;
   let pastRuns = [];
   try { pastRuns = JSON.parse(localStorage.getItem('za-runavgs') || '[]'); } catch(e){}
@@ -5000,7 +5007,7 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
       if (e.activity === 'walk'){ rows.delete(e.id); continue; }      // a run put right as a walk
       const a = runAvgs(e);
       if (e.limitsMoved || (a.reach == null && a.rest == null)) rows.delete(e.id);
-      else rows.set(e.id, { id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach: a.reach, rest: a.rest,
+      else rows.set(e.id, { id: e.id, started: e.started, min: e.minBpm, max: e.maxBpm, reach: a.reach, rest: a.rest, first: RUN_PARTS,
         kmh: typeof e.reachKmh === 'number' ? e.reachKmh : null });
     }
     pastRuns = [...rows.values()].sort((a, b) => Date.parse(a.started) - Date.parse(b.started)).slice(-RUN_AVGS_KEEP);
@@ -5009,16 +5016,24 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
   keepRunAvgs();                              // the runs already in the log count from the start
   /* The runs from before this list existed, or that left the log while an install without it
      was on the phone (2026-12-27): build-www.mjs puts their averages from the Mac's records
-     beside the page. Taken once per file, so a run deleted here does not come back. */
-  function addPastRuns(rows){
-    const have = new Set(pastRuns.map(r => r.id));
-    pastRuns.push(...rows.filter(r => r && r.id && !have.has(r.id)));
+     beside the page. Taken once per file, so a run deleted here does not come back. A row
+     kept here with averages over every part gives way to the file's, over the first five;
+     `addNew` false (this file was already taken, before that rule) only puts those right. */
+  function addPastRuns(rows, addNew){
+    const at = new Map(pastRuns.map((r, i) => [r.id, i]));
+    for (const r of rows){
+      if (!r || !r.id) continue;
+      if (!at.has(r.id)){ if (addNew) pastRuns.push(r); }
+      else if (r.first && !pastRuns[at.get(r.id)].first) pastRuns[at.get(r.id)] = r;
+    }
     keepRunAvgs(); vaultSoon();
   }
   if (NATIVE) fetch('run-history.json').then(r => r.ok ? r.json() : null).then(h => {
-    if (!h || localStorage.getItem('za-runhist') === h.upTo) return;
-    addPastRuns(h.runs);
-    localStorage.setItem('za-runhist', h.upTo);
+    if (!h) return;
+    const seen = localStorage.getItem('za-runhist'), key = h.upTo + (h.first ? ':first' + h.first : '');
+    if (seen === key) return;
+    addPastRuns(h.runs, seen !== h.upTo);
+    localStorage.setItem('za-runhist', key);
   }).catch(() => {});
 
   function saveLog(){
@@ -5996,8 +6011,9 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     showAverages(e);
   }
   /* The second end screen (Maxime, 2026-12-18): the session's average time to reach and
-     time to rest — the mean of the parts' toMax and recovery (the exercise log's mN and rN),
-     over the parts that have one. A run with none shows "—". A walk has no parts: no screen. */
+     time to rest — the mean of the first five parts' toMax and recovery (the exercise log's mN
+     and rN), over those that have one. A run with none, or with fewer than five parts, shows
+     "—". A walk has no parts: no screen. */
   /* Where this run stands among the last 10 with exactly the same range low AND range high,
      itself included (Maxime, 2026-12-22): one bpm apart is another run, never compared.
      Top 1 is the best: the longest climb and the shortest rest; top 10 the shortest climb
@@ -6018,7 +6034,8 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     if (!e || e.activity === 'walk') return;
     const { reach, rest } = runAvgs(e);
     const range = e.minBpm + '–' + e.maxBpm + ' bpm';
-    const before = e.limitsMoved ? [] : pastRuns.filter(r => r.id !== e.id && r.min === e.minBpm &&
+    const nParts = (e.partsDetail || []).length;
+    const before = e.limitsMoved || nParts < RUN_PARTS ? [] : pastRuns.filter(r => r.id !== e.id && r.first === RUN_PARTS && r.min === e.minBpm &&
       r.max === e.maxBpm && Date.parse(r.started) < Date.parse(e.started)).slice(1 - COMPARE_RUNS).map(asNow);
     // Higher is better in `score`; equal scores share the better rank.
     const top = (score, me) => {
@@ -6055,11 +6072,12 @@ $('#closelog').onclick = () => { setLogSelecting(false); $('#logsheet').classLis
     const other = pastRuns.filter(r => r.id !== e.id && Date.parse(r.started) < Date.parse(e.started)).pop();
     $('avgLast').textContent = last ? 'Last run (' + day(last) + '): reach ' + t(last.reach) + ', rest ' + t(last.rest) : '';
     $('avgVs').textContent = e.limitsMoved ? 'Not compared: the range was changed during this run.'
+      : nParts < RUN_PARTS ? 'No averages: they take the first ' + RUN_PARTS + ' parts, and this run has ' + nParts + '.'
       : reach == null && rest == null ? 'Not compared: no climb reached ' + e.maxBpm + ' in this run.'
-      : !before.length ? 'Not compared: no earlier run at ' + range + (other ? ' (the last one was at ' + other.min + '–' + other.max + ').' : '.')
+      : !before.length ? 'Not compared: no earlier run of ' + RUN_PARTS + ' parts or more at ' + range + (other ? ' (the last one was at ' + other.min + '–' + other.max + ').' : '.')
       : 'Among your last ' + (before.length + 1) + ' runs at exactly ' + range +
-        '. Top 1: longest to reach, shortest to rest.';
-    $('avgParts').textContent = (e.partsDetail || []).length;
+        ', each over its first ' + RUN_PARTS + ' parts. Top 1: longest to reach, shortest to rest.';
+    $('avgParts').textContent = nParts;
     $('avgReach').textContent = reach == null ? '—' : fmt(Math.round(reach));
     $('avgRest').textContent = rest == null ? '—' : fmt(Math.round(rest));
     $('avgDlg').showModal();
